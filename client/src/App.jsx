@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 
 function App() {
@@ -9,7 +10,7 @@ function App() {
   const sendMessage = async () => {
     if (!message.trim() || loading) return;
 
-    const userMessage = message;
+    const userMessage = message.trim();
 
     // Show user's message immediately
     setMessages((prev) => [
@@ -41,7 +42,7 @@ function App() {
         throw new Error(data.error || "Request failed");
       }
 
-      // Store chat ID
+      // Store the chat ID
       setChatId(data.chatId);
 
       // Add AI response
@@ -53,7 +54,7 @@ function App() {
         },
       ]);
     } catch (error) {
-      console.error(error);
+      console.error("Chat error:", error);
 
       setMessages((prev) => [
         ...prev,
@@ -67,9 +68,19 @@ function App() {
     }
   };
 
+  const startNewChat = () => {
+    setChatId(null);
+    setMessages([]);
+    setMessage("");
+  };
+
   return (
     <div>
       <h1>ForgeAI 🤖</h1>
+
+      <button onClick={startNewChat} disabled={loading}>
+        + New Chat
+      </button>
 
       <div>
         {messages.map((msg, index) => (
@@ -103,4 +114,4 @@ function App() {
   );
 }
 
-export default App;  
+export default App;
