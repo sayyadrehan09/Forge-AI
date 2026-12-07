@@ -20,6 +20,12 @@ const messageSchema = new mongoose.Schema(
 
 const chatSchema = new mongoose.Schema(
   {
+    title: {
+      type: String,
+      trim: true,
+      default: "New Chat",
+    },
+
     messages: [messageSchema],
   },
   {
