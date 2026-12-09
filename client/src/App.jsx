@@ -7,6 +7,7 @@ import {
   sendChatMessage,
 } from "./api/chatApi";
 import Sidebar from "./components/Sidebar";
+import MarkdownMessage from "./components/MarkdownMessage";
 
 function App() {
   const [message, setMessage] = useState("");
@@ -181,7 +182,13 @@ function App() {
                   <div className="message-role">
                     {msg.role === "user" ? "You" : "ForgeAI"}
                   </div>
-                  <div className="message-content">{msg.content}</div>
+                  <div className="message-content">
+                    {msg.role === "assistant" ? (
+                      <MarkdownMessage content={msg.content} />
+                    ) : (
+                      msg.content
+                    )}
+                  </div>
                 </div>
               </div>
             ))
