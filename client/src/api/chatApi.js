@@ -41,3 +41,58 @@ export function sendChatMessage({ message, chatId }) {
     body: JSON.stringify({ message, chatId }),
   });
 }
+
+/**
+ * Stream an assistant reply over SSE, invoking onToken for each chunk.
+ */
+export async function streamChatMessage({ message, chatId, signal, onToken }) {
+  const response = await fetch(`${API_BASE_URL}/api/chat/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message, chatId }),
+    signal,
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Stream request failed");
+  }
+
+  if (!response.body) {
+    throw new Error("Streaming is not supported in this browser");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalMeta = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop() || "";
+
+    for (const eventBlock of events) {
+      const lines = eventBlock.split("\n");
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const payload = JSON.parse(line.slice(6));
+
+        if (payload.type === "token") {
+          onToken?.(payload.token);
+        } else if (payload.type === "done") {
+          finalMeta = { chatId: payload.chatId, title: payload.title };
+        } else if (payload.type === "error") {
+          throw new Error(payload.error || "AI stream failed");
+        }
+      }
+    }
+  }
+
+  return finalMeta;
+}

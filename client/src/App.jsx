@@ -4,7 +4,7 @@ import {
   deleteChatById,
   fetchChatById,
   fetchChats,
-  sendChatMessage,
+  streamChatMessage,
 } from "./api/chatApi";
 import Sidebar from "./components/Sidebar";
 import MarkdownMessage from "./components/MarkdownMessage";
@@ -18,6 +18,13 @@ function App() {
   const [chatId, setChatId] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const messagesEndRef = useRef(null);
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,59 +94,97 @@ function App() {
     }
   };
 
+  const stopGenerating = () => {
+    abortControllerRef.current?.abort();
+  };
+
   const sendMessage = async () => {
     if (!message.trim() || loading) return;
 
     const userMessage = message.trim();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setErrorMsg("");
 
     setMessages((prev) => [
       ...prev,
-      {
-        role: "user",
-        content: userMessage,
-      },
+      { role: "user", content: userMessage },
+      { role: "assistant", content: "" },
     ]);
 
     setMessage("");
     setLoading(true);
 
     try {
-      const data = await sendChatMessage({
+      const meta = await streamChatMessage({
         message: userMessage,
         chatId,
-      });
-
-      setChatId(data.chatId);
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: data.reply,
+        signal: controller.signal,
+        onToken: (token) => {
+          setMessages((prev) => {
+            if (prev.length === 0) return prev;
+            const updated = [...prev];
+            const lastIdx = updated.length - 1;
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: updated[lastIdx].content + token,
+            };
+            return updated;
+          });
         },
-      ]);
-
-      setChats((prev) => {
-        const existing = prev.find((c) => c._id === data.chatId);
-        const updatedChat = {
-          _id: data.chatId,
-          title: data.title || existing?.title || userMessage.slice(0, 50),
-          updatedAt: new Date().toISOString(),
-        };
-        return [updatedChat, ...prev.filter((c) => c._id !== data.chatId)];
       });
+
+      if (meta?.chatId) {
+        setChatId(meta.chatId);
+
+        setChats((prev) => {
+          const existing = prev.find((c) => c._id === meta.chatId);
+          const updatedChat = {
+            _id: meta.chatId,
+            title: meta.title || existing?.title || userMessage.slice(0, 50),
+            updatedAt: new Date().toISOString(),
+          };
+          return [updatedChat, ...prev.filter((c) => c._id !== meta.chatId)];
+        });
+      }
     } catch (error) {
-      console.error("Chat error:", error);
+      if (error.name === "AbortError") {
+        // Remove empty assistant placeholder if aborted before any token arrived
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last?.role === "assistant" && !last.content) {
+            return prev.slice(0, -1);
+          }
+          return prev;
+        });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Something went wrong ❌",
-        },
-      ]);
+        try {
+          const data = await fetchChats();
+          setChats(data.chats || []);
+        } catch {
+          // Ignore sidebar refresh errors after manual stop
+        }
+      } else {
+        console.error("Chat error:", error);
+
+        setMessages((prev) => {
+          const updated = [...prev];
+          const lastIdx = updated.length - 1;
+          if (updated[lastIdx]?.role === "assistant" && !updated[lastIdx].content) {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: "Something went wrong ❌",
+            };
+            return updated;
+          }
+          return [
+            ...updated,
+            { role: "assistant", content: "Something went wrong ❌" },
+          ];
+        });
+      }
     } finally {
+      abortControllerRef.current = null;
       setLoading(false);
     }
   };
@@ -173,34 +218,37 @@ function App() {
               <p>Ask a question below or pick a previous chat from the sidebar.</p>
             </div>
           ) : (
-            messages.map((msg, index) => (
-              <div
-                key={msg._id || index}
-                className={`message-row ${msg.role === "user" ? "user" : "assistant"}`}
-              >
-                <div className="message-bubble">
-                  <div className="message-role">
-                    {msg.role === "user" ? "You" : "ForgeAI"}
-                  </div>
-                  <div className="message-content">
-                    {msg.role === "assistant" ? (
-                      <MarkdownMessage content={msg.content} />
-                    ) : (
-                      msg.content
-                    )}
+            messages.map((msg, index) => {
+              const isStreamingPlaceholder =
+                loading &&
+                index === messages.length - 1 &&
+                msg.role === "assistant" &&
+                !msg.content;
+
+              return (
+                <div
+                  key={msg._id || index}
+                  className={`message-row ${msg.role === "user" ? "user" : "assistant"}`}
+                >
+                  <div
+                    className={`message-bubble ${isStreamingPlaceholder ? "thinking" : ""}`}
+                  >
+                    <div className="message-role">
+                      {msg.role === "user" ? "You" : "ForgeAI"}
+                    </div>
+                    <div className="message-content">
+                      {isStreamingPlaceholder ? (
+                        "Thinking..."
+                      ) : msg.role === "assistant" ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        msg.content
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
-          )}
-
-          {loading && (
-            <div className="message-row assistant">
-              <div className="message-bubble thinking">
-                <div className="message-role">ForgeAI</div>
-                <div className="message-content">Thinking...</div>
-              </div>
-            </div>
+              );
+            })
           )}
 
           <div ref={messagesEndRef} />
@@ -218,13 +266,19 @@ function App() {
               }
             }}
           />
-          <button
-            type="button"
-            onClick={sendMessage}
-            disabled={loading || !message.trim()}
-          >
-            {loading ? "Thinking..." : "Send"}
-          </button>
+          {loading ? (
+            <button type="button" className="stop-btn" onClick={stopGenerating}>
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={sendMessage}
+              disabled={!message.trim()}
+            >
+              Send
+            </button>
+          )}
         </footer>
       </main>
     </div>

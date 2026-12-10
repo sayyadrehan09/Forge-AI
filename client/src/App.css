@@ -407,6 +407,14 @@
   cursor: not-allowed;
 }
 
+.chat-input-bar button.stop-btn {
+  background: var(--danger);
+}
+
+.chat-input-bar button.stop-btn:hover {
+  background: #dc2626;
+}
+
 @media (max-width: 768px) {
   .app-shell {
     flex-direction: column;
