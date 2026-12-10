@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Chat from "../models/chat.js";
-import { generateReply } from "../services/aiService.js";
+import { generateReply, streamReply } from "../services/aiService.js";
 
 const MAX_TITLE_LENGTH = 50;
 
@@ -16,6 +16,41 @@ const buildChatTitle = (message) => {
 };
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const sendSseEvent = (res, payload) => {
+  if (!res.writableEnded) {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  }
+};
+
+/**
+ * Validate incoming message payload and load or initialize the target Chat document.
+ */
+const resolveChatSession = async ({ message, chatId }) => {
+  if (!message || !message.trim()) {
+    return { status: 400, error: "Message is required" };
+  }
+
+  if (chatId) {
+    if (!isValidObjectId(chatId)) {
+      return { status: 400, error: "Invalid chat ID" };
+    }
+
+    const existing = await Chat.findById(chatId);
+    if (!existing) {
+      return { status: 404, error: "Chat not found" };
+    }
+
+    return { chat: existing };
+  }
+
+  const created = new Chat({
+    title: buildChatTitle(message),
+    messages: [],
+  });
+
+  return { chat: created };
+};
 
 /**
  * Health/smoke-test endpoint for the Gemini integration.
@@ -126,35 +161,13 @@ export const deleteChat = async (req, res) => {
 export const sendMessage = async (req, res) => {
   try {
     const { message, chatId } = req.body;
+    const resolved = await resolveChatSession({ message, chatId });
 
-    if (!message || !message.trim()) {
-      return res.status(400).json({
-        error: "Message is required",
-      });
+    if (resolved.error) {
+      return res.status(resolved.status).json({ error: resolved.error });
     }
 
-    let chat;
-
-    if (chatId) {
-      if (!isValidObjectId(chatId)) {
-        return res.status(400).json({
-          error: "Invalid chat ID",
-        });
-      }
-
-      chat = await Chat.findById(chatId);
-
-      if (!chat) {
-        return res.status(404).json({
-          error: "Chat not found",
-        });
-      }
-    } else {
-      chat = new Chat({
-        title: buildChatTitle(message),
-        messages: [],
-      });
-    }
+    const { chat } = resolved;
 
     chat.messages.push({
       role: "user",
@@ -181,5 +194,93 @@ export const sendMessage = async (req, res) => {
     res.status(500).json({
       error: "AI request failed",
     });
+  }
+};
+
+/**
+ * Stream an AI reply over Server-Sent Events (SSE) and persist the final response.
+ */
+export const streamMessage = async (req, res) => {
+  const { message, chatId } = req.body;
+  let chat;
+
+  try {
+    const resolved = await resolveChatSession({ message, chatId });
+    if (resolved.error) {
+      return res.status(resolved.status).json({ error: resolved.error });
+    }
+    chat = resolved.chat;
+  } catch (error) {
+    console.error("Stream setup error:", error.message);
+    return res.status(500).json({ error: "Failed to initialize chat stream" });
+  }
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  const abortController = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
+
+  chat.messages.push({
+    role: "user",
+    content: message.trim(),
+  });
+
+  let fullReply = "";
+
+  try {
+    for await (const token of streamReply(chat.messages, {
+      signal: abortController.signal,
+    })) {
+      if (abortController.signal.aborted) {
+        break;
+      }
+      fullReply += token;
+      sendSseEvent(res, { type: "token", token });
+    }
+
+    if (fullReply.trim()) {
+      chat.messages.push({
+        role: "assistant",
+        content: fullReply,
+      });
+      await chat.save();
+    }
+
+    if (!abortController.signal.aborted) {
+      sendSseEvent(res, {
+        type: "done",
+        chatId: chat._id,
+        title: chat.title,
+      });
+    }
+  } catch (error) {
+    const wasAborted =
+      abortController.signal.aborted || error.name === "AbortError";
+
+    if (wasAborted) {
+      if (fullReply.trim()) {
+        chat.messages.push({
+          role: "assistant",
+          content: fullReply,
+        });
+        await chat.save().catch((saveErr) => {
+          console.error("Partial stream save error:", saveErr.message);
+        });
+      }
+    } else {
+      console.error("Stream chat error:", error.message);
+      sendSseEvent(res, { type: "error", error: "AI stream failed" });
+    }
+  } finally {
+    if (!res.writableEnded) {
+      res.end();
+    }
   }
 };
