@@ -26,6 +26,18 @@ const chatSchema = new mongoose.Schema(
       default: "New Chat",
     },
 
+    persona: {
+      type: String,
+      trim: true,
+      default: "general",
+    },
+
+    systemPrompt: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     messages: [messageSchema],
   },
   {
