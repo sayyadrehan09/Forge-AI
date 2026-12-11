@@ -27,15 +27,33 @@ const toGeminiContents = (messages) =>
   }));
 
 /**
+ * Build optional Gemini request config for system instructions and abort signals.
+ */
+const buildGenerateConfig = ({ systemInstruction, signal } = {}) => {
+  const config = {};
+  if (systemInstruction && systemInstruction.trim()) {
+    config.systemInstruction = systemInstruction.trim();
+  }
+  if (signal) {
+    config.abortSignal = signal;
+  }
+  return Object.keys(config).length > 0 ? config : undefined;
+};
+
+/**
  * Generate a full reply in a single response.
  * @param {Array<{ role: string, content: string }>} messages
- * @param {string} [model]
+ * @param {{ model?: string, systemInstruction?: string }} [options]
  * @returns {Promise<string>}
  */
-export const generateReply = async (messages, model = DEFAULT_MODEL) => {
+export const generateReply = async (messages, options = {}) => {
+  const { model = DEFAULT_MODEL, systemInstruction } =
+    typeof options === "string" ? { model: options } : options;
+
   const response = await getAiClient().models.generateContent({
     model,
     contents: toGeminiContents(messages),
+    config: buildGenerateConfig({ systemInstruction }),
   });
 
   return response.text;
@@ -44,17 +62,17 @@ export const generateReply = async (messages, model = DEFAULT_MODEL) => {
 /**
  * Stream reply text chunks from Gemini as they are generated.
  * @param {Array<{ role: string, content: string }>} messages
- * @param {{ model?: string, signal?: AbortSignal }} [options]
+ * @param {{ model?: string, systemInstruction?: string, signal?: AbortSignal }} [options]
  * @returns {AsyncGenerator<string>}
  */
 export async function* streamReply(
   messages,
-  { model = DEFAULT_MODEL, signal } = {}
+  { model = DEFAULT_MODEL, systemInstruction, signal } = {}
 ) {
   const stream = await getAiClient().models.generateContentStream({
     model,
     contents: toGeminiContents(messages),
-    config: signal ? { abortSignal: signal } : undefined,
+    config: buildGenerateConfig({ systemInstruction, signal }),
   });
 
   for await (const chunk of stream) {
