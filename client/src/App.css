@@ -145,11 +145,16 @@
 }
 
 .chat-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 24px;
+  padding: 12px 24px;
   border-bottom: 1px solid var(--border);
+}
+
+.chat-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .chat-header h1 {
@@ -159,8 +164,99 @@
 }
 
 .chat-subtitle {
+  display: block;
   font-size: 0.8rem;
   color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.persona-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.persona-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.persona-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.persona-select {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.persona-select:focus {
+  border-color: var(--accent);
+}
+
+.prompt-toggle-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.prompt-toggle-btn:hover:not(:disabled),
+.prompt-toggle-btn.active {
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+.custom-prompt-drawer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(440px, 100%);
+}
+
+.custom-prompt-input {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  resize: vertical;
+  outline: none;
+}
+
+.custom-prompt-input:focus {
+  border-color: var(--accent);
+}
+
+.clear-prompt-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.clear-prompt-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--danger);
 }
 
 .error-banner {
@@ -435,5 +531,10 @@
 
   .message-bubble {
     max-width: 92%;
+  }
+
+  .persona-controls {
+    align-items: flex-start;
+    width: 100%;
   }
 }

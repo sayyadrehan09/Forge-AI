@@ -21,6 +21,10 @@ async function requestJson(path, options = {}) {
   return data;
 }
 
+export function fetchPersonas() {
+  return requestJson("/api/personas");
+}
+
 export function fetchChats() {
   return requestJson("/api/chats");
 }
@@ -35,23 +39,30 @@ export function deleteChatById(chatId) {
   });
 }
 
-export function sendChatMessage({ message, chatId }) {
+export function sendChatMessage({ message, chatId, persona, systemPrompt }) {
   return requestJson("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message, chatId }),
+    body: JSON.stringify({ message, chatId, persona, systemPrompt }),
   });
 }
 
 /**
  * Stream an assistant reply over SSE, invoking onToken for each chunk.
  */
-export async function streamChatMessage({ message, chatId, signal, onToken }) {
+export async function streamChatMessage({
+  message,
+  chatId,
+  persona,
+  systemPrompt,
+  signal,
+  onToken,
+}) {
   const response = await fetch(`${API_BASE_URL}/api/chat/stream`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ message, chatId }),
+    body: JSON.stringify({ message, chatId, persona, systemPrompt }),
     signal,
   });
 
@@ -86,7 +97,12 @@ export async function streamChatMessage({ message, chatId, signal, onToken }) {
         if (payload.type === "token") {
           onToken?.(payload.token);
         } else if (payload.type === "done") {
-          finalMeta = { chatId: payload.chatId, title: payload.title };
+          finalMeta = {
+            chatId: payload.chatId,
+            title: payload.title,
+            persona: payload.persona,
+            systemPrompt: payload.systemPrompt,
+          };
         } else if (payload.type === "error") {
           throw new Error(payload.error || "AI stream failed");
         }

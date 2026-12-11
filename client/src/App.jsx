@@ -4,15 +4,28 @@ import {
   deleteChatById,
   fetchChatById,
   fetchChats,
+  fetchPersonas,
   streamChatMessage,
 } from "./api/chatApi";
-import Sidebar from "./components/Sidebar";
 import MarkdownMessage from "./components/MarkdownMessage";
+import PersonaSelector from "./components/PersonaSelector";
+import Sidebar from "./components/Sidebar";
+
+const FALLBACK_PERSONAS = [
+  {
+    id: "general",
+    name: "General Assistant",
+    description: "Balanced, clear, and concise everyday help",
+  },
+];
 
 function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [chats, setChats] = useState([]);
+  const [personas, setPersonas] = useState(FALLBACK_PERSONAS);
+  const [persona, setPersona] = useState("general");
+  const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
   const [chatId, setChatId] = useState(null);
@@ -29,25 +42,32 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
-    const loadChats = async () => {
-      try {
-        const data = await fetchChats();
-        if (!cancelled) {
-          setChats(data.chats || []);
-        }
-      } catch (error) {
-        console.error("Load chats error:", error);
-        if (!cancelled) {
-          setErrorMsg("Could not load saved chats.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingChats(false);
-        }
+    const loadInitialData = async () => {
+      const [chatsResult, personasResult] = await Promise.allSettled([
+        fetchChats(),
+        fetchPersonas(),
+      ]);
+
+      if (cancelled) return;
+
+      if (chatsResult.status === "fulfilled") {
+        setChats(chatsResult.value.chats || []);
+      } else {
+        console.error("Load chats error:", chatsResult.reason);
+        setErrorMsg("Could not load saved chats.");
       }
+
+      if (
+        personasResult.status === "fulfilled" &&
+        personasResult.value.personas?.length
+      ) {
+        setPersonas(personasResult.value.personas);
+      }
+
+      setLoadingChats(false);
     };
 
-    loadChats();
+    loadInitialData();
     return () => {
       cancelled = true;
     };
@@ -61,6 +81,8 @@ function App() {
     setChatId(null);
     setMessages([]);
     setMessage("");
+    setPersona("general");
+    setSystemPrompt("");
     setErrorMsg("");
   };
 
@@ -72,6 +94,8 @@ function App() {
       const data = await fetchChatById(selectedId);
       setChatId(data.chat._id);
       setMessages(data.chat.messages || []);
+      setPersona(data.chat.persona || "general");
+      setSystemPrompt(data.chat.systemPrompt || "");
     } catch (error) {
       console.error("Select chat error:", error);
       setErrorMsg("Failed to load that conversation.");
@@ -119,6 +143,8 @@ function App() {
       const meta = await streamChatMessage({
         message: userMessage,
         chatId,
+        persona,
+        systemPrompt,
         signal: controller.signal,
         onToken: (token) => {
           setMessages((prev) => {
@@ -142,6 +168,7 @@ function App() {
           const updatedChat = {
             _id: meta.chatId,
             title: meta.title || existing?.title || userMessage.slice(0, 50),
+            persona: meta.persona || persona,
             updatedAt: new Date().toISOString(),
           };
           return [updatedChat, ...prev.filter((c) => c._id !== meta.chatId)];
@@ -149,7 +176,6 @@ function App() {
       }
     } catch (error) {
       if (error.name === "AbortError") {
-        // Remove empty assistant placeholder if aborted before any token arrived
         setMessages((prev) => {
           const last = prev[prev.length - 1];
           if (last?.role === "assistant" && !last.content) {
@@ -189,6 +215,8 @@ function App() {
     }
   };
 
+  const activePersona = personas.find((item) => item.id === persona);
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -203,10 +231,24 @@ function App() {
 
       <main className="chat-main">
         <header className="chat-header">
-          <h1>ForgeAI</h1>
-          <span className="chat-subtitle">
-            {chatId ? "Saved conversation" : "New conversation"}
-          </span>
+          <div className="chat-header-top">
+            <div>
+              <h1>ForgeAI</h1>
+              <span className="chat-subtitle">
+                {activePersona?.description ||
+                  (chatId ? "Saved conversation" : "New conversation")}
+              </span>
+            </div>
+
+            <PersonaSelector
+              personas={personas}
+              selectedPersona={persona}
+              systemPrompt={systemPrompt}
+              disabled={loading}
+              onSelectPersona={setPersona}
+              onChangeSystemPrompt={setSystemPrompt}
+            />
+          </div>
         </header>
 
         {errorMsg && <div className="error-banner">{errorMsg}</div>}
@@ -215,7 +257,10 @@ function App() {
           {messages.length === 0 ? (
             <div className="empty-state">
               <h2>What do you want to build or learn?</h2>
-              <p>Ask a question below or pick a previous chat from the sidebar.</p>
+              <p>
+                Choose a persona mode above, customize the system prompt, or pick
+                a previous chat from the sidebar.
+              </p>
             </div>
           ) : (
             messages.map((msg, index) => {
