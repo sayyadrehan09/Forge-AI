@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { getPersonaById, listPersonas } from "../config/personas.js";
 import Chat from "../models/chat.js";
 import { generateReply, streamReply } from "../services/aiService.js";
 
@@ -24,12 +25,20 @@ const sendSseEvent = (res, payload) => {
 };
 
 /**
+ * Resolve the effective system instruction: chat override if set, else persona preset.
+ */
+const resolveSystemInstruction = (chat) =>
+  chat.systemPrompt?.trim() || getPersonaById(chat.persona).systemPrompt;
+
+/**
  * Validate incoming message payload and load or initialize the target Chat document.
  */
-const resolveChatSession = async ({ message, chatId }) => {
+const resolveChatSession = async ({ message, chatId, persona, systemPrompt }) => {
   if (!message || !message.trim()) {
     return { status: 400, error: "Message is required" };
   }
+
+  const normalizedPersona = getPersonaById(persona).id;
 
   if (chatId) {
     if (!isValidObjectId(chatId)) {
@@ -41,15 +50,31 @@ const resolveChatSession = async ({ message, chatId }) => {
       return { status: 404, error: "Chat not found" };
     }
 
+    if (persona) {
+      existing.persona = normalizedPersona;
+    }
+    if (typeof systemPrompt === "string") {
+      existing.systemPrompt = systemPrompt.trim();
+    }
+
     return { chat: existing };
   }
 
   const created = new Chat({
     title: buildChatTitle(message),
+    persona: normalizedPersona,
+    systemPrompt: typeof systemPrompt === "string" ? systemPrompt.trim() : "",
     messages: [],
   });
 
   return { chat: created };
+};
+
+/**
+ * Return available AI persona presets for the UI selector.
+ */
+export const getPersonas = (req, res) => {
+  res.json({ personas: listPersonas() });
 };
 
 /**
@@ -77,7 +102,7 @@ export const testAi = async (req, res) => {
 export const getChats = async (req, res) => {
   try {
     const chats = await Chat.find()
-      .select("title createdAt updatedAt")
+      .select("title persona createdAt updatedAt")
       .sort({ updatedAt: -1 });
 
     res.json({ chats });
@@ -160,8 +185,13 @@ export const deleteChat = async (req, res) => {
  */
 export const sendMessage = async (req, res) => {
   try {
-    const { message, chatId } = req.body;
-    const resolved = await resolveChatSession({ message, chatId });
+    const { message, chatId, persona, systemPrompt } = req.body;
+    const resolved = await resolveChatSession({
+      message,
+      chatId,
+      persona,
+      systemPrompt,
+    });
 
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
@@ -174,7 +204,9 @@ export const sendMessage = async (req, res) => {
       content: message.trim(),
     });
 
-    const reply = await generateReply(chat.messages);
+    const reply = await generateReply(chat.messages, {
+      systemInstruction: resolveSystemInstruction(chat),
+    });
 
     chat.messages.push({
       role: "assistant",
@@ -187,6 +219,8 @@ export const sendMessage = async (req, res) => {
       reply,
       chatId: chat._id,
       title: chat.title,
+      persona: chat.persona,
+      systemPrompt: chat.systemPrompt,
     });
   } catch (error) {
     console.error("Chat error:", error.message);
@@ -201,11 +235,16 @@ export const sendMessage = async (req, res) => {
  * Stream an AI reply over Server-Sent Events (SSE) and persist the final response.
  */
 export const streamMessage = async (req, res) => {
-  const { message, chatId } = req.body;
+  const { message, chatId, persona, systemPrompt } = req.body;
   let chat;
 
   try {
-    const resolved = await resolveChatSession({ message, chatId });
+    const resolved = await resolveChatSession({
+      message,
+      chatId,
+      persona,
+      systemPrompt,
+    });
     if (resolved.error) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -236,6 +275,7 @@ export const streamMessage = async (req, res) => {
 
   try {
     for await (const token of streamReply(chat.messages, {
+      systemInstruction: resolveSystemInstruction(chat),
       signal: abortController.signal,
     })) {
       if (abortController.signal.aborted) {
@@ -258,6 +298,8 @@ export const streamMessage = async (req, res) => {
         type: "done",
         chatId: chat._id,
         title: chat.title,
+        persona: chat.persona,
+        systemPrompt: chat.systemPrompt,
       });
     }
   } catch (error) {
