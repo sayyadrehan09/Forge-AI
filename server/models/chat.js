@@ -38,6 +38,18 @@ const chatSchema = new mongoose.Schema(
       default: "",
     },
 
+    contextSummary: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    summarizedCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     messages: [messageSchema],
   },
   {
