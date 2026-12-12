@@ -81,3 +81,29 @@ export async function* streamReply(
     }
   }
 }
+
+/**
+ * Compress older conversation turns into a concise rolling summary.
+ * @param {Array<{ role: string, content: string }>} messages
+ * @param {string} [previousSummary]
+ * @returns {Promise<string>}
+ */
+export const summarizeConversation = async (messages, previousSummary = "") => {
+  const transcript = messages
+    .map((msg) => `${msg.role === "assistant" ? "Assistant" : "User"}: ${msg.content}`)
+    .join("\n\n");
+
+  const prompt = previousSummary
+    ? `Existing summary:\n${previousSummary}\n\nNewer messages to fold in:\n${transcript}`
+    : `Conversation messages to summarize:\n${transcript}`;
+
+  const summary = await generateReply(
+    [{ role: "user", content: prompt }],
+    {
+      systemInstruction:
+        "Summarize the conversation into concise bullet points (max 150 words). Preserve key facts, user goals, decisions, code/file names, and constraints.",
+    }
+  );
+
+  return summary?.trim() || previousSummary;
+};
