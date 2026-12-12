@@ -29,6 +29,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
   const [chatId, setChatId] = useState(null);
+  const [contextInfo, setContextInfo] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const messagesEndRef = useRef(null);
   const abortControllerRef = useRef(null);
@@ -83,6 +84,7 @@ function App() {
     setMessage("");
     setPersona("general");
     setSystemPrompt("");
+    setContextInfo(null);
     setErrorMsg("");
   };
 
@@ -92,10 +94,16 @@ function App() {
     setErrorMsg("");
     try {
       const data = await fetchChatById(selectedId);
+      const loadedMessages = data.chat.messages || [];
       setChatId(data.chat._id);
-      setMessages(data.chat.messages || []);
+      setMessages(loadedMessages);
       setPersona(data.chat.persona || "general");
       setSystemPrompt(data.chat.systemPrompt || "");
+      setContextInfo({
+        totalMessages: loadedMessages.length,
+        sentMessages: Math.min(loadedMessages.length, 10),
+        summarizedCount: data.chat.summarizedCount || 0,
+      });
     } catch (error) {
       console.error("Select chat error:", error);
       setErrorMsg("Failed to load that conversation.");
@@ -162,6 +170,9 @@ function App() {
 
       if (meta?.chatId) {
         setChatId(meta.chatId);
+        if (meta.context) {
+          setContextInfo(meta.context);
+        }
 
         setChats((prev) => {
           const existing = prev.find((c) => c._id === meta.chatId);
@@ -238,6 +249,17 @@ function App() {
                 {activePersona?.description ||
                   (chatId ? "Saved conversation" : "New conversation")}
               </span>
+              {contextInfo && contextInfo.totalMessages > 0 && (
+                <span
+                  className="context-badge"
+                  title="Sliding-window context sent to the model"
+                >
+                  Context: {contextInfo.sentMessages}/{contextInfo.totalMessages} msgs
+                  {contextInfo.summarizedCount > 0
+                    ? ` • ${contextInfo.summarizedCount} summarized`
+                    : ""}
+                </span>
+              )}
             </div>
 
             <PersonaSelector

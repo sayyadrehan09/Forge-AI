@@ -102,6 +102,7 @@ export async function streamChatMessage({
             title: payload.title,
             persona: payload.persona,
             systemPrompt: payload.systemPrompt,
+            context: payload.context,
           };
         } else if (payload.type === "error") {
           throw new Error(payload.error || "AI stream failed");

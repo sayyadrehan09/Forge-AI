@@ -170,6 +170,17 @@
   margin-top: 2px;
 }
 
+.context-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
 .persona-controls {
   display: flex;
   flex-direction: column;
