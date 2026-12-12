@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 import { getPersonaById, listPersonas } from "../config/personas.js";
 import Chat from "../models/chat.js";
 import { generateReply, streamReply } from "../services/aiService.js";
+import {
+  buildContextPayload,
+  refreshContextSummaryIfNeeded,
+} from "../services/contextService.js";
 
 const MAX_TITLE_LENGTH = 50;
 
@@ -204,8 +208,14 @@ export const sendMessage = async (req, res) => {
       content: message.trim(),
     });
 
-    const reply = await generateReply(chat.messages, {
-      systemInstruction: resolveSystemInstruction(chat),
+    const baseInstruction = resolveSystemInstruction(chat);
+    const { messages: contextMessages, systemInstruction } = buildContextPayload(
+      chat,
+      baseInstruction
+    );
+
+    const reply = await generateReply(contextMessages, {
+      systemInstruction,
     });
 
     chat.messages.push({
@@ -215,12 +225,17 @@ export const sendMessage = async (req, res) => {
 
     await chat.save();
 
+    if (await refreshContextSummaryIfNeeded(chat)) {
+      await chat.save();
+    }
+
     res.json({
       reply,
       chatId: chat._id,
       title: chat.title,
       persona: chat.persona,
       systemPrompt: chat.systemPrompt,
+      context: buildContextPayload(chat, baseInstruction).context,
     });
   } catch (error) {
     console.error("Chat error:", error.message);
@@ -271,11 +286,17 @@ export const streamMessage = async (req, res) => {
     content: message.trim(),
   });
 
+  const baseInstruction = resolveSystemInstruction(chat);
+  const { messages: contextMessages, systemInstruction } = buildContextPayload(
+    chat,
+    baseInstruction
+  );
+
   let fullReply = "";
 
   try {
-    for await (const token of streamReply(chat.messages, {
-      systemInstruction: resolveSystemInstruction(chat),
+    for await (const token of streamReply(contextMessages, {
+      systemInstruction,
       signal: abortController.signal,
     })) {
       if (abortController.signal.aborted) {
@@ -291,6 +312,10 @@ export const streamMessage = async (req, res) => {
         content: fullReply,
       });
       await chat.save();
+
+      if (await refreshContextSummaryIfNeeded(chat)) {
+        await chat.save();
+      }
     }
 
     if (!abortController.signal.aborted) {
@@ -300,6 +325,7 @@ export const streamMessage = async (req, res) => {
         title: chat.title,
         persona: chat.persona,
         systemPrompt: chat.systemPrompt,
+        context: buildContextPayload(chat, baseInstruction).context,
       });
     }
   } catch (error) {
