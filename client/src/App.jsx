@@ -197,6 +197,20 @@ function App() {
           setContextInfo(meta.context);
         }
 
+        setMessages((prev) => {
+          if (prev.length === 0) return prev;
+          const updated = [...prev];
+          const lastIdx = updated.length - 1;
+          if (updated[lastIdx]?.role === "assistant") {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              model: meta.model,
+              latencyMs: meta.latencyMs,
+            };
+          }
+          return updated;
+        });
+
         setChats((prev) => {
           const existing = prev.find((c) => c._id === meta.chatId);
           const updatedChat = {
@@ -338,6 +352,16 @@ function App() {
                         msg.content
                       )}
                     </div>
+                    {msg.role === "assistant" &&
+                      !isStreamingPlaceholder &&
+                      (msg.model || msg.latencyMs != null) && (
+                        <div className="message-meta">
+                          {msg.model && <span>{msg.model}</span>}
+                          {msg.latencyMs != null && (
+                            <span>{(msg.latencyMs / 1000).toFixed(2)}s</span>
+                          )}
+                        </div>
+                      )}
                   </div>
                 </div>
               );
