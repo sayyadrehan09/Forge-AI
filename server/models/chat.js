@@ -12,6 +12,16 @@ const messageSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    model: {
+      type: String,
+      default: "",
+    },
+
+    latencyMs: {
+      type: Number,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -30,6 +40,12 @@ const chatSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "general",
+    },
+
+    model: {
+      type: String,
+      trim: true,
+      default: "gemini-3.5-flash-lite",
     },
 
     systemPrompt: {
