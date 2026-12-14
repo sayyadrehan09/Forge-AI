@@ -25,6 +25,10 @@ export function fetchPersonas() {
   return requestJson("/api/personas");
 }
 
+export function fetchModels() {
+  return requestJson("/api/models");
+}
+
 export function fetchChats() {
   return requestJson("/api/chats");
 }
@@ -39,10 +43,10 @@ export function deleteChatById(chatId) {
   });
 }
 
-export function sendChatMessage({ message, chatId, persona, systemPrompt }) {
+export function sendChatMessage({ message, chatId, persona, model, systemPrompt }) {
   return requestJson("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message, chatId, persona, systemPrompt }),
+    body: JSON.stringify({ message, chatId, persona, model, systemPrompt }),
   });
 }
 
@@ -53,6 +57,7 @@ export async function streamChatMessage({
   message,
   chatId,
   persona,
+  model,
   systemPrompt,
   signal,
   onToken,
@@ -62,7 +67,7 @@ export async function streamChatMessage({
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ message, chatId, persona, systemPrompt }),
+    body: JSON.stringify({ message, chatId, persona, model, systemPrompt }),
     signal,
   });
 
@@ -101,6 +106,8 @@ export async function streamChatMessage({
             chatId: payload.chatId,
             title: payload.title,
             persona: payload.persona,
+            model: payload.model,
+            latencyMs: payload.latencyMs,
             systemPrompt: payload.systemPrompt,
             context: payload.context,
           };

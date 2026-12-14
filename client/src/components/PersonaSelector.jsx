@@ -3,9 +3,12 @@ import { useState } from "react";
 function PersonaSelector({
   personas,
   selectedPersona,
+  models,
+  selectedModel,
   systemPrompt,
   disabled,
   onSelectPersona,
+  onSelectModel,
   onChangeSystemPrompt,
 }) {
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
@@ -14,6 +17,23 @@ function PersonaSelector({
   return (
     <div className="persona-controls">
       <div className="persona-bar">
+        <label htmlFor="model-select" className="persona-label">
+          Model
+        </label>
+        <select
+          id="model-select"
+          className="persona-select"
+          value={selectedModel}
+          onChange={(e) => onSelectModel(e.target.value)}
+          disabled={disabled}
+        >
+          {models.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+
         <label htmlFor="persona-select" className="persona-label">
           Mode
         </label>

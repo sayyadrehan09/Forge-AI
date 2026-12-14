@@ -4,6 +4,7 @@ import {
   deleteChatById,
   fetchChatById,
   fetchChats,
+  fetchModels,
   fetchPersonas,
   streamChatMessage,
 } from "./api/chatApi";
@@ -19,12 +20,22 @@ const FALLBACK_PERSONAS = [
   },
 ];
 
+const FALLBACK_MODELS = [
+  {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite",
+    description: "Fastest response time for everyday chat",
+  },
+];
+
 function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [chats, setChats] = useState([]);
   const [personas, setPersonas] = useState(FALLBACK_PERSONAS);
   const [persona, setPersona] = useState("general");
+  const [models, setModels] = useState(FALLBACK_MODELS);
+  const [model, setModel] = useState("gemini-3.5-flash-lite");
   const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
@@ -44,10 +55,12 @@ function App() {
     let cancelled = false;
 
     const loadInitialData = async () => {
-      const [chatsResult, personasResult] = await Promise.allSettled([
-        fetchChats(),
-        fetchPersonas(),
-      ]);
+      const [chatsResult, personasResult, modelsResult] =
+        await Promise.allSettled([
+          fetchChats(),
+          fetchPersonas(),
+          fetchModels(),
+        ]);
 
       if (cancelled) return;
 
@@ -63,6 +76,13 @@ function App() {
         personasResult.value.personas?.length
       ) {
         setPersonas(personasResult.value.personas);
+      }
+
+      if (
+        modelsResult.status === "fulfilled" &&
+        modelsResult.value.models?.length
+      ) {
+        setModels(modelsResult.value.models);
       }
 
       setLoadingChats(false);
@@ -83,6 +103,7 @@ function App() {
     setMessages([]);
     setMessage("");
     setPersona("general");
+    setModel("gemini-3.5-flash-lite");
     setSystemPrompt("");
     setContextInfo(null);
     setErrorMsg("");
@@ -98,6 +119,7 @@ function App() {
       setChatId(data.chat._id);
       setMessages(loadedMessages);
       setPersona(data.chat.persona || "general");
+      setModel(data.chat.model || "gemini-3.5-flash-lite");
       setSystemPrompt(data.chat.systemPrompt || "");
       setContextInfo({
         totalMessages: loadedMessages.length,
@@ -152,6 +174,7 @@ function App() {
         message: userMessage,
         chatId,
         persona,
+        model,
         systemPrompt,
         signal: controller.signal,
         onToken: (token) => {
@@ -265,9 +288,12 @@ function App() {
             <PersonaSelector
               personas={personas}
               selectedPersona={persona}
+              models={models}
+              selectedModel={model}
               systemPrompt={systemPrompt}
               disabled={loading}
               onSelectPersona={setPersona}
+              onSelectModel={setModel}
               onChangeSystemPrompt={setSystemPrompt}
             />
           </div>
