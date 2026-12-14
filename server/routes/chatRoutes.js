@@ -3,6 +3,7 @@ import {
   deleteChat,
   getChatById,
   getChats,
+  getModels,
   getPersonas,
   sendMessage,
   streamMessage,
@@ -13,6 +14,7 @@ const router = express.Router();
 
 router.get("/ai-test", testAi);
 router.get("/personas", getPersonas);
+router.get("/models", getModels);
 router.post("/chat", sendMessage);
 router.post("/chat/stream", streamMessage);
 router.get("/chats", getChats);

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { getModelById, listModels } from "../config/models.js";
 import { getPersonaById, listPersonas } from "../config/personas.js";
 import Chat from "../models/chat.js";
 import { generateReply, streamReply } from "../services/aiService.js";
@@ -37,12 +38,19 @@ const resolveSystemInstruction = (chat) =>
 /**
  * Validate incoming message payload and load or initialize the target Chat document.
  */
-const resolveChatSession = async ({ message, chatId, persona, systemPrompt }) => {
+const resolveChatSession = async ({
+  message,
+  chatId,
+  persona,
+  model,
+  systemPrompt,
+}) => {
   if (!message || !message.trim()) {
     return { status: 400, error: "Message is required" };
   }
 
   const normalizedPersona = getPersonaById(persona).id;
+  const normalizedModel = getModelById(model).id;
 
   if (chatId) {
     if (!isValidObjectId(chatId)) {
@@ -57,6 +65,9 @@ const resolveChatSession = async ({ message, chatId, persona, systemPrompt }) =>
     if (persona) {
       existing.persona = normalizedPersona;
     }
+    if (model) {
+      existing.model = normalizedModel;
+    }
     if (typeof systemPrompt === "string") {
       existing.systemPrompt = systemPrompt.trim();
     }
@@ -67,11 +78,19 @@ const resolveChatSession = async ({ message, chatId, persona, systemPrompt }) =>
   const created = new Chat({
     title: buildChatTitle(message),
     persona: normalizedPersona,
+    model: normalizedModel,
     systemPrompt: typeof systemPrompt === "string" ? systemPrompt.trim() : "",
     messages: [],
   });
 
   return { chat: created };
+};
+
+/**
+ * Return available AI models for the UI selector.
+ */
+export const getModels = (req, res) => {
+  res.json({ models: listModels() });
 };
 
 /**
@@ -189,11 +208,12 @@ export const deleteChat = async (req, res) => {
  */
 export const sendMessage = async (req, res) => {
   try {
-    const { message, chatId, persona, systemPrompt } = req.body;
+    const { message, chatId, persona, model, systemPrompt } = req.body;
     const resolved = await resolveChatSession({
       message,
       chatId,
       persona,
+      model,
       systemPrompt,
     });
 
@@ -202,6 +222,7 @@ export const sendMessage = async (req, res) => {
     }
 
     const { chat } = resolved;
+    const activeModel = getModelById(chat.model).id;
 
     chat.messages.push({
       role: "user",
@@ -214,13 +235,18 @@ export const sendMessage = async (req, res) => {
       baseInstruction
     );
 
+    const startedAt = Date.now();
     const reply = await generateReply(contextMessages, {
+      model: activeModel,
       systemInstruction,
     });
+    const latencyMs = Date.now() - startedAt;
 
     chat.messages.push({
       role: "assistant",
       content: reply,
+      model: activeModel,
+      latencyMs,
     });
 
     await chat.save();
@@ -234,6 +260,8 @@ export const sendMessage = async (req, res) => {
       chatId: chat._id,
       title: chat.title,
       persona: chat.persona,
+      model: activeModel,
+      latencyMs,
       systemPrompt: chat.systemPrompt,
       context: buildContextPayload(chat, baseInstruction).context,
     });
@@ -250,7 +278,7 @@ export const sendMessage = async (req, res) => {
  * Stream an AI reply over Server-Sent Events (SSE) and persist the final response.
  */
 export const streamMessage = async (req, res) => {
-  const { message, chatId, persona, systemPrompt } = req.body;
+  const { message, chatId, persona, model, systemPrompt } = req.body;
   let chat;
 
   try {
@@ -258,6 +286,7 @@ export const streamMessage = async (req, res) => {
       message,
       chatId,
       persona,
+      model,
       systemPrompt,
     });
     if (resolved.error) {
@@ -292,10 +321,13 @@ export const streamMessage = async (req, res) => {
     baseInstruction
   );
 
+  const activeModel = getModelById(chat.model).id;
+  const startedAt = Date.now();
   let fullReply = "";
 
   try {
     for await (const token of streamReply(contextMessages, {
+      model: activeModel,
       systemInstruction,
       signal: abortController.signal,
     })) {
@@ -306,10 +338,14 @@ export const streamMessage = async (req, res) => {
       sendSseEvent(res, { type: "token", token });
     }
 
+    const latencyMs = Date.now() - startedAt;
+
     if (fullReply.trim()) {
       chat.messages.push({
         role: "assistant",
         content: fullReply,
+        model: activeModel,
+        latencyMs,
       });
       await chat.save();
 
@@ -324,6 +360,8 @@ export const streamMessage = async (req, res) => {
         chatId: chat._id,
         title: chat.title,
         persona: chat.persona,
+        model: activeModel,
+        latencyMs,
         systemPrompt: chat.systemPrompt,
         context: buildContextPayload(chat, baseInstruction).context,
       });
