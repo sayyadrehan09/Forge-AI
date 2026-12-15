@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import {
   deleteChatById,
+  deleteDocumentById,
   fetchChatById,
   fetchChats,
+  fetchDocuments,
   fetchModels,
   fetchPersonas,
   streamChatMessage,
+  uploadDocument,
 } from "./api/chatApi";
 import MarkdownMessage from "./components/MarkdownMessage";
 import PersonaSelector from "./components/PersonaSelector";
@@ -36,6 +39,9 @@ function App() {
   const [persona, setPersona] = useState("general");
   const [models, setModels] = useState(FALLBACK_MODELS);
   const [model, setModel] = useState("gemini-3.5-flash-lite");
+  const [documents, setDocuments] = useState([]);
+  const [useDocs, setUseDocs] = useState(true);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
@@ -55,11 +61,12 @@ function App() {
     let cancelled = false;
 
     const loadInitialData = async () => {
-      const [chatsResult, personasResult, modelsResult] =
+      const [chatsResult, personasResult, modelsResult, docsResult] =
         await Promise.allSettled([
           fetchChats(),
           fetchPersonas(),
           fetchModels(),
+          fetchDocuments(),
         ]);
 
       if (cancelled) return;
@@ -83,6 +90,10 @@ function App() {
         modelsResult.value.models?.length
       ) {
         setModels(modelsResult.value.models);
+      }
+
+      if (docsResult.status === "fulfilled") {
+        setDocuments(docsResult.value.documents || []);
       }
 
       setLoadingChats(false);
@@ -148,6 +159,33 @@ function App() {
     }
   };
 
+  const handleUploadDocument = async ({ name, content }) => {
+    setErrorMsg("");
+    setUploadingDoc(true);
+    try {
+      const data = await uploadDocument({ name, content });
+      if (data.document) {
+        setDocuments((prev) => [data.document, ...prev]);
+      }
+    } catch (error) {
+      console.error("Upload document error:", error);
+      setErrorMsg(error.message || "Failed to upload document.");
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleDeleteDocument = async (docId) => {
+    setErrorMsg("");
+    try {
+      await deleteDocumentById(docId);
+      setDocuments((prev) => prev.filter((doc) => doc._id !== docId));
+    } catch (error) {
+      console.error("Delete document error:", error);
+      setErrorMsg("Failed to delete document.");
+    }
+  };
+
   const stopGenerating = () => {
     abortControllerRef.current?.abort();
   };
@@ -176,6 +214,7 @@ function App() {
         persona,
         model,
         systemPrompt,
+        useDocs,
         signal: controller.signal,
         onToken: (token) => {
           setMessages((prev) => {
@@ -206,6 +245,7 @@ function App() {
               ...updated[lastIdx],
               model: meta.model,
               latencyMs: meta.latencyMs,
+              sources: meta.sources || [],
             };
           }
           return updated;
@@ -271,10 +311,16 @@ function App() {
         chats={chats}
         activeChatId={chatId}
         loadingChats={loadingChats}
+        documents={documents}
+        useDocs={useDocs}
+        uploadingDoc={uploadingDoc}
         disabled={loading}
         onNewChat={startNewChat}
         onSelectChat={selectChat}
         onDeleteChat={handleDeleteChat}
+        onToggleUseDocs={setUseDocs}
+        onUploadDocument={handleUploadDocument}
+        onDeleteDocument={handleDeleteDocument}
       />
 
       <main className="chat-main">
@@ -352,6 +398,17 @@ function App() {
                         msg.content
                       )}
                     </div>
+                    {msg.role === "assistant" &&
+                      !isStreamingPlaceholder &&
+                      msg.sources?.length > 0 && (
+                        <div className="message-sources">
+                          {msg.sources.map((src, sIdx) => (
+                            <span key={sIdx} className="source-pill">
+                              {src.documentName} #{src.chunkIndex + 1}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     {msg.role === "assistant" &&
                       !isStreamingPlaceholder &&
                       (msg.model || msg.latencyMs != null) && (

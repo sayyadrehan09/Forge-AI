@@ -1,11 +1,19 @@
+import KnowledgeBase from "./KnowledgeBase";
+
 function Sidebar({
   chats,
   activeChatId,
   loadingChats,
+  documents,
+  useDocs,
+  uploadingDoc,
   disabled,
   onNewChat,
   onSelectChat,
   onDeleteChat,
+  onToggleUseDocs,
+  onUploadDocument,
+  onDeleteDocument,
 }) {
   return (
     <aside className="sidebar">
@@ -63,6 +71,16 @@ function Sidebar({
           })
         )}
       </div>
+
+      <KnowledgeBase
+        documents={documents}
+        useDocs={useDocs}
+        uploadingDoc={uploadingDoc}
+        disabled={disabled}
+        onToggleUseDocs={onToggleUseDocs}
+        onUploadDocument={onUploadDocument}
+        onDeleteDocument={onDeleteDocument}
+      />
     </aside>
   );
 }

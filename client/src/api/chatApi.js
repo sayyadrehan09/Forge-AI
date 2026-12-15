@@ -29,6 +29,23 @@ export function fetchModels() {
   return requestJson("/api/models");
 }
 
+export function fetchDocuments() {
+  return requestJson("/api/documents");
+}
+
+export function uploadDocument({ name, content }) {
+  return requestJson("/api/documents", {
+    method: "POST",
+    body: JSON.stringify({ name, content }),
+  });
+}
+
+export function deleteDocumentById(documentId) {
+  return requestJson(`/api/documents/${documentId}`, {
+    method: "DELETE",
+  });
+}
+
 export function fetchChats() {
   return requestJson("/api/chats");
 }
@@ -43,10 +60,24 @@ export function deleteChatById(chatId) {
   });
 }
 
-export function sendChatMessage({ message, chatId, persona, model, systemPrompt }) {
+export function sendChatMessage({
+  message,
+  chatId,
+  persona,
+  model,
+  systemPrompt,
+  useDocs = true,
+}) {
   return requestJson("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message, chatId, persona, model, systemPrompt }),
+    body: JSON.stringify({
+      message,
+      chatId,
+      persona,
+      model,
+      systemPrompt,
+      useDocs,
+    }),
   });
 }
 
@@ -59,6 +90,7 @@ export async function streamChatMessage({
   persona,
   model,
   systemPrompt,
+  useDocs = true,
   signal,
   onToken,
 }) {
@@ -67,7 +99,14 @@ export async function streamChatMessage({
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ message, chatId, persona, model, systemPrompt }),
+    body: JSON.stringify({
+      message,
+      chatId,
+      persona,
+      model,
+      systemPrompt,
+      useDocs,
+    }),
     signal,
   });
 
@@ -108,6 +147,7 @@ export async function streamChatMessage({
             persona: payload.persona,
             model: payload.model,
             latencyMs: payload.latencyMs,
+            sources: payload.sources || [],
             systemPrompt: payload.systemPrompt,
             context: payload.context,
           };
