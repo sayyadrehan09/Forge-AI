@@ -107,3 +107,23 @@ export const summarizeConversation = async (messages, previousSummary = "") => {
 
   return summary?.trim() || previousSummary;
 };
+
+/**
+ * Generate vector embeddings for one or more text strings.
+ * @param {string[]} texts
+ * @param {string} [model]
+ * @returns {Promise<number[][]>}
+ */
+export const generateEmbeddings = async (
+  texts,
+  model = "text-embedding-004"
+) => {
+  if (!texts?.length) return [];
+
+  const response = await getAiClient().models.embedContent({
+    model,
+    contents: texts,
+  });
+
+  return (response.embeddings || []).map((item) => item.values || []);
+};
