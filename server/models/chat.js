@@ -22,6 +22,14 @@ const messageSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+
+    sources: [
+      {
+        documentName: String,
+        chunkIndex: Number,
+        score: Number,
+      },
+    ],
   },
   {
     timestamps: true,

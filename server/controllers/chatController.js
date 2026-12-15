@@ -7,6 +7,10 @@ import {
   buildContextPayload,
   refreshContextSummaryIfNeeded,
 } from "../services/contextService.js";
+import {
+  formatRagContext,
+  retrieveRelevantChunks,
+} from "../services/ragService.js";
 
 const MAX_TITLE_LENGTH = 50;
 
@@ -34,6 +38,37 @@ const sendSseEvent = (res, payload) => {
  */
 const resolveSystemInstruction = (chat) =>
   chat.systemPrompt?.trim() || getPersonaById(chat.persona).systemPrompt;
+
+/**
+ * Retrieve relevant knowledge-base chunks and append them to the system instruction.
+ */
+const enrichWithRagContext = async (message, systemInstruction, useDocs = true) => {
+  if (!useDocs) {
+    return { systemInstruction, sources: [] };
+  }
+
+  try {
+    const chunks = await retrieveRelevantChunks(message.trim());
+    if (!chunks.length) {
+      return { systemInstruction, sources: [] };
+    }
+
+    const ragBlock = formatRagContext(chunks);
+    const sources = chunks.map(({ documentName, chunkIndex, score }) => ({
+      documentName,
+      chunkIndex,
+      score,
+    }));
+
+    return {
+      systemInstruction: `${systemInstruction}\n\n${ragBlock}`,
+      sources,
+    };
+  } catch (error) {
+    console.warn("RAG retrieval skipped:", error.message);
+    return { systemInstruction, sources: [] };
+  }
+};
 
 /**
  * Validate incoming message payload and load or initialize the target Chat document.
@@ -208,7 +243,8 @@ export const deleteChat = async (req, res) => {
  */
 export const sendMessage = async (req, res) => {
   try {
-    const { message, chatId, persona, model, systemPrompt } = req.body;
+    const { message, chatId, persona, model, systemPrompt, useDocs = true } =
+      req.body;
     const resolved = await resolveChatSession({
       message,
       chatId,
@@ -234,11 +270,13 @@ export const sendMessage = async (req, res) => {
       chat,
       baseInstruction
     );
+    const { systemInstruction: finalInstruction, sources } =
+      await enrichWithRagContext(message, systemInstruction, useDocs);
 
     const startedAt = Date.now();
     const reply = await generateReply(contextMessages, {
       model: activeModel,
-      systemInstruction,
+      systemInstruction: finalInstruction,
     });
     const latencyMs = Date.now() - startedAt;
 
@@ -247,6 +285,7 @@ export const sendMessage = async (req, res) => {
       content: reply,
       model: activeModel,
       latencyMs,
+      sources,
     });
 
     await chat.save();
@@ -262,6 +301,7 @@ export const sendMessage = async (req, res) => {
       persona: chat.persona,
       model: activeModel,
       latencyMs,
+      sources,
       systemPrompt: chat.systemPrompt,
       context: buildContextPayload(chat, baseInstruction).context,
     });
@@ -278,7 +318,8 @@ export const sendMessage = async (req, res) => {
  * Stream an AI reply over Server-Sent Events (SSE) and persist the final response.
  */
 export const streamMessage = async (req, res) => {
-  const { message, chatId, persona, model, systemPrompt } = req.body;
+  const { message, chatId, persona, model, systemPrompt, useDocs = true } =
+    req.body;
   let chat;
 
   try {
@@ -320,6 +361,8 @@ export const streamMessage = async (req, res) => {
     chat,
     baseInstruction
   );
+  const { systemInstruction: finalInstruction, sources } =
+    await enrichWithRagContext(message, systemInstruction, useDocs);
 
   const activeModel = getModelById(chat.model).id;
   const startedAt = Date.now();
@@ -328,7 +371,7 @@ export const streamMessage = async (req, res) => {
   try {
     for await (const token of streamReply(contextMessages, {
       model: activeModel,
-      systemInstruction,
+      systemInstruction: finalInstruction,
       signal: abortController.signal,
     })) {
       if (abortController.signal.aborted) {
@@ -346,6 +389,7 @@ export const streamMessage = async (req, res) => {
         content: fullReply,
         model: activeModel,
         latencyMs,
+        sources,
       });
       await chat.save();
 
@@ -362,6 +406,7 @@ export const streamMessage = async (req, res) => {
         persona: chat.persona,
         model: activeModel,
         latencyMs,
+        sources,
         systemPrompt: chat.systemPrompt,
         context: buildContextPayload(chat, baseInstruction).context,
       });
