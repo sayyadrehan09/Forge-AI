@@ -41,6 +41,7 @@ function App() {
   const [model, setModel] = useState("gemini-3.5-flash-lite");
   const [documents, setDocuments] = useState([]);
   const [useDocs, setUseDocs] = useState(true);
+  const [useTools, setUseTools] = useState(true);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
@@ -215,6 +216,7 @@ function App() {
         model,
         systemPrompt,
         useDocs,
+        useTools,
         signal: controller.signal,
         onToken: (token) => {
           setMessages((prev) => {
@@ -246,6 +248,7 @@ function App() {
               model: meta.model,
               latencyMs: meta.latencyMs,
               sources: meta.sources || [],
+              toolCalls: meta.toolCalls || [],
             };
           }
           return updated;
@@ -351,10 +354,12 @@ function App() {
               models={models}
               selectedModel={model}
               systemPrompt={systemPrompt}
+              useTools={useTools}
               disabled={loading}
               onSelectPersona={setPersona}
               onSelectModel={setModel}
               onChangeSystemPrompt={setSystemPrompt}
+              onToggleUseTools={setUseTools}
             />
           </div>
         </header>
@@ -398,6 +403,21 @@ function App() {
                         msg.content
                       )}
                     </div>
+                    {msg.role === "assistant" &&
+                      !isStreamingPlaceholder &&
+                      msg.toolCalls?.length > 0 && (
+                        <div className="message-tools">
+                          {msg.toolCalls.map((tc, tIdx) => (
+                            <span
+                              key={tIdx}
+                              className="tool-pill"
+                              title={tc.result}
+                            >
+                              Used tool: {tc.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     {msg.role === "assistant" &&
                       !isStreamingPlaceholder &&
                       msg.sources?.length > 0 && (

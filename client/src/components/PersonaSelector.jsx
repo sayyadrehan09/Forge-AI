@@ -6,10 +6,12 @@ function PersonaSelector({
   models,
   selectedModel,
   systemPrompt,
+  useTools,
   disabled,
   onSelectPersona,
   onSelectModel,
   onChangeSystemPrompt,
+  onToggleUseTools,
 }) {
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
   const hasCustomPrompt = Boolean(systemPrompt.trim());
@@ -50,6 +52,16 @@ function PersonaSelector({
             </option>
           ))}
         </select>
+
+        <button
+          type="button"
+          className={`prompt-toggle-btn ${useTools ? "active" : ""}`}
+          onClick={() => onToggleUseTools(!useTools)}
+          disabled={disabled}
+          title="Enable agent tools (calculator, time, search chats)"
+        >
+          {useTools ? "Tools: On" : "Tools: Off"}
+        </button>
 
         <button
           type="button"
