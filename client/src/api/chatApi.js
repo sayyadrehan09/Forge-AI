@@ -67,6 +67,7 @@ export function sendChatMessage({
   model,
   systemPrompt,
   useDocs = true,
+  useTools = true,
 }) {
   return requestJson("/api/chat", {
     method: "POST",
@@ -77,6 +78,7 @@ export function sendChatMessage({
       model,
       systemPrompt,
       useDocs,
+      useTools,
     }),
   });
 }
@@ -91,6 +93,7 @@ export async function streamChatMessage({
   model,
   systemPrompt,
   useDocs = true,
+  useTools = true,
   signal,
   onToken,
 }) {
@@ -106,6 +109,7 @@ export async function streamChatMessage({
       model,
       systemPrompt,
       useDocs,
+      useTools,
     }),
     signal,
   });
@@ -148,6 +152,7 @@ export async function streamChatMessage({
             model: payload.model,
             latencyMs: payload.latencyMs,
             sources: payload.sources || [],
+            toolCalls: payload.toolCalls || [],
             systemPrompt: payload.systemPrompt,
             context: payload.context,
           };
