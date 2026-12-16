@@ -30,6 +30,14 @@ const messageSchema = new mongoose.Schema(
         score: Number,
       },
     ],
+
+    toolCalls: [
+      {
+        name: String,
+        args: mongoose.Schema.Types.Mixed,
+        result: String,
+      },
+    ],
   },
   {
     timestamps: true,

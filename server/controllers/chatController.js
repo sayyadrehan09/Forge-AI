@@ -2,7 +2,13 @@ import mongoose from "mongoose";
 import { getModelById, listModels } from "../config/models.js";
 import { getPersonaById, listPersonas } from "../config/personas.js";
 import Chat from "../models/chat.js";
-import { generateReply, streamReply } from "../services/aiService.js";
+import {
+  generateReply,
+  generateWithTools,
+  streamReply,
+  toGeminiContents,
+} from "../services/aiService.js";
+import { TOOL_DECLARATIONS, executeTool } from "../services/toolService.js";
 import {
   buildContextPayload,
   refreshContextSummaryIfNeeded,
@@ -241,10 +247,78 @@ export const deleteChat = async (req, res) => {
 /**
  * Handle an incoming chat message, persist conversation history, and return AI reply.
  */
+const MAX_TOOL_ROUNDS = 3;
+
+/**
+ * Run a multi-turn agent loop when tools are enabled.
+ */
+const runAgentTurn = async ({
+  contextMessages,
+  model,
+  systemInstruction,
+  signal,
+}) => {
+  const contents = toGeminiContents(contextMessages);
+  const executedTools = [];
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    const { text, functionCalls, candidateContent } = await generateWithTools(
+      contents,
+      {
+        model,
+        systemInstruction,
+        tools: TOOL_DECLARATIONS,
+        signal,
+      }
+    );
+
+    if (!functionCalls.length) {
+      return { reply: text, toolCalls: executedTools };
+    }
+
+    contents.push(
+      candidateContent || {
+        role: "model",
+        parts: functionCalls.map((fc) => ({ functionCall: fc })),
+      }
+    );
+
+    const responseParts = [];
+    for (const fc of functionCalls) {
+      const result = await executeTool(fc.name, fc.args);
+      executedTools.push({
+        name: fc.name,
+        args: fc.args || {},
+        result: JSON.stringify(result),
+      });
+      responseParts.push({
+        functionResponse: {
+          name: fc.name,
+          response: result,
+        },
+      });
+    }
+
+    contents.push({
+      role: "user",
+      parts: responseParts,
+    });
+  }
+
+  return { reply: "", toolCalls: executedTools };
+};
+
 export const sendMessage = async (req, res) => {
   try {
-    const { message, chatId, persona, model, systemPrompt, useDocs = true } =
-      req.body;
+    const {
+      message,
+      chatId,
+      persona,
+      model,
+      systemPrompt,
+      useDocs = true,
+      useTools = true,
+    } = req.body;
     const resolved = await resolveChatSession({
       message,
       chatId,
@@ -274,10 +348,23 @@ export const sendMessage = async (req, res) => {
       await enrichWithRagContext(message, systemInstruction, useDocs);
 
     const startedAt = Date.now();
-    const reply = await generateReply(contextMessages, {
-      model: activeModel,
-      systemInstruction: finalInstruction,
-    });
+    let reply = "";
+    let toolCalls = [];
+
+    if (useTools) {
+      const agentResult = await runAgentTurn({
+        contextMessages,
+        model: activeModel,
+        systemInstruction: finalInstruction,
+      });
+      reply = agentResult.reply;
+      toolCalls = agentResult.toolCalls;
+    } else {
+      reply = await generateReply(contextMessages, {
+        model: activeModel,
+        systemInstruction: finalInstruction,
+      });
+    }
     const latencyMs = Date.now() - startedAt;
 
     chat.messages.push({
@@ -286,6 +373,7 @@ export const sendMessage = async (req, res) => {
       model: activeModel,
       latencyMs,
       sources,
+      toolCalls,
     });
 
     await chat.save();
@@ -302,6 +390,7 @@ export const sendMessage = async (req, res) => {
       model: activeModel,
       latencyMs,
       sources,
+      toolCalls,
       systemPrompt: chat.systemPrompt,
       context: buildContextPayload(chat, baseInstruction).context,
     });
@@ -318,8 +407,15 @@ export const sendMessage = async (req, res) => {
  * Stream an AI reply over Server-Sent Events (SSE) and persist the final response.
  */
 export const streamMessage = async (req, res) => {
-  const { message, chatId, persona, model, systemPrompt, useDocs = true } =
-    req.body;
+  const {
+    message,
+    chatId,
+    persona,
+    model,
+    systemPrompt,
+    useDocs = true,
+    useTools = true,
+  } = req.body;
   let chat;
 
   try {
@@ -367,18 +463,33 @@ export const streamMessage = async (req, res) => {
   const activeModel = getModelById(chat.model).id;
   const startedAt = Date.now();
   let fullReply = "";
+  let toolCalls = [];
 
   try {
-    for await (const token of streamReply(contextMessages, {
-      model: activeModel,
-      systemInstruction: finalInstruction,
-      signal: abortController.signal,
-    })) {
-      if (abortController.signal.aborted) {
-        break;
+    if (useTools) {
+      const agentResult = await runAgentTurn({
+        contextMessages,
+        model: activeModel,
+        systemInstruction: finalInstruction,
+        signal: abortController.signal,
+      });
+      fullReply = agentResult.reply;
+      toolCalls = agentResult.toolCalls;
+      if (fullReply && !abortController.signal.aborted) {
+        sendSseEvent(res, { type: "token", token: fullReply });
       }
-      fullReply += token;
-      sendSseEvent(res, { type: "token", token });
+    } else {
+      for await (const token of streamReply(contextMessages, {
+        model: activeModel,
+        systemInstruction: finalInstruction,
+        signal: abortController.signal,
+      })) {
+        if (abortController.signal.aborted) {
+          break;
+        }
+        fullReply += token;
+        sendSseEvent(res, { type: "token", token });
+      }
     }
 
     const latencyMs = Date.now() - startedAt;
@@ -390,6 +501,7 @@ export const streamMessage = async (req, res) => {
         model: activeModel,
         latencyMs,
         sources,
+        toolCalls,
       });
       await chat.save();
 
@@ -407,6 +519,7 @@ export const streamMessage = async (req, res) => {
         model: activeModel,
         latencyMs,
         sources,
+        toolCalls,
         systemPrompt: chat.systemPrompt,
         context: buildContextPayload(chat, baseInstruction).context,
       });
