@@ -27,12 +27,15 @@ const toGeminiContents = (messages) =>
   }));
 
 /**
- * Build optional Gemini request config for system instructions and abort signals.
+ * Build optional Gemini request config for system instructions, tools, and abort signals.
  */
-const buildGenerateConfig = ({ systemInstruction, signal } = {}) => {
+const buildGenerateConfig = ({ systemInstruction, tools, signal } = {}) => {
   const config = {};
   if (systemInstruction && systemInstruction.trim()) {
     config.systemInstruction = systemInstruction.trim();
+  }
+  if (tools?.length) {
+    config.tools = tools;
   }
   if (signal) {
     config.abortSignal = signal;
@@ -127,3 +130,25 @@ export const generateEmbeddings = async (
 
   return (response.embeddings || []).map((item) => item.values || []);
 };
+
+/**
+ * Generate a turn with optional Gemini function declarations.
+ */
+export const generateWithTools = async (
+  contents,
+  { model = DEFAULT_MODEL, systemInstruction, tools, signal } = {}
+) => {
+  const response = await getAiClient().models.generateContent({
+    model,
+    contents,
+    config: buildGenerateConfig({ systemInstruction, tools, signal }),
+  });
+
+  return {
+    text: response.text || "",
+    functionCalls: response.functionCalls || [],
+    candidateContent: response.candidates?.[0]?.content || null,
+  };
+};
+
+export { toGeminiContents };
