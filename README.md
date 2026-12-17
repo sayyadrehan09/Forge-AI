@@ -1,109 +1,87 @@
 # ForgeAI
 
-ForgeAI is a full-stack AI platform built to explore and understand modern AI application architecture from the ground up—combining the **MERN stack**, **real-time LLM streaming**, **prompt & context engineering**, **RAG**, **tool calling**, and **model experimentation**.
-
-## Goal
-
-The goal of ForgeAI is not just to call an AI API, but to build and understand production-style AI application architecture step by step.
+ForgeAI is a full-stack AI platform built to explore and understand modern AI application architecture from the ground up—combining the **MERN stack**, **real-time LLM streaming**, **prompt & context engineering**, **RAG**, **tool calling**, **model telemetry**, and **production middleware**.
 
 ## Implemented Features
 
 - **Real-Time SSE Streaming:** Streams Gemini responses token-by-token over Server-Sent Events (`POST /api/chat/stream`) with a **Stop** button (`AbortController`) to cancel mid-generation.
-- **Persistent Chat History:** Conversations are stored in MongoDB with auto-generated titles from the opening prompt, plus a sidebar to browse, reopen, and delete chats.
-- **Rich Markdown & Code Blocks:** Renders assistant replies with GitHub-Flavored Markdown (`react-markdown` + `remark-gfm`), syntax-highlighted code blocks (`react-syntax-highlighter`), and one-click code copying.
-- **Layered Backend Architecture:** Separates database configuration, Mongoose models, Gemini SDK service integration, controllers, and Express routes.
-- **Environment-Configurable Client API:** Centralizes HTTP and SSE requests in `client/src/api/chatApi.js` using `VITE_API_URL`.
-
-## Tech Stack
-
-- **Frontend:** React 19, Vite, CSS, `react-markdown`, `remark-gfm`, `react-syntax-highlighter`
-- **Backend:** Node.js, Express 5, Server-Sent Events (SSE)
-- **Database:** MongoDB, Mongoose
-- **AI / LLM:** Google Gemini (`@google/genai`, `gemini-3.5-flash-lite`)
+- **System Prompts & Persona Modes:** Switch between *General Assistant*, *Code Reviewer*, *DSA Tutor*, and *System Architect* (`GET /api/personas`), or set a custom system prompt per conversation.
+- **Sliding-Window Context & Rolling Memory:** Sends the latest 10 messages verbatim and folds older turns into a rolling summary (`contextService.js`) to keep token usage bounded.
+- **Multi-Model Selector & Latency Telemetry:** Switch between Gemini models (`GET /api/models`) and inspect model + response latency (`latencyMs`) on every assistant reply.
+- **RAG (Chat with Your Docs):** Upload `.txt`/`.md`/code files, chunk and embed them with `text-embedding-004`, retrieve top-$k$ matches via cosine similarity, and display source citation pills.
+- **Agent Tool Calling Loop:** Multi-turn function calling (`toolService.js`) supporting `calculate`, `get_current_time`, and `search_chats`, with `Used tool: ...` badges in the UI.
+- **Production Hardening:** In-memory IP rate limiting, centralized 404/error handling middleware, Node unit tests (`npm test`), and Docker Compose support.
 
 ## Architecture
 
 ```text
 Forge-AI/
+├── docker-compose.yml
 ├── client/
-│   ├── index.html
+│   ├── Dockerfile
 │   └── src/
-│       ├── api/
-│       │   └── chatApi.js             # REST + SSE streaming client
-│       ├── components/
-│       │   ├── MarkdownMessage.jsx    # Markdown + syntax-highlighted copyable code
-│       │   └── Sidebar.jsx            # Chat history navigation & delete
-│       ├── App.jsx                    # Chat state & streaming orchestration
-│       ├── App.css
-│       └── index.css
+│       ├── api/chatApi.js                 # REST + SSE streaming client
+│       └── components/
+│           ├── KnowledgeBase.jsx          # Document upload, RAG toggle, delete
+│           ├── MarkdownMessage.jsx        # GFM Markdown + copyable code blocks
+│           ├── PersonaSelector.jsx        # Model, Mode, Tools, & System Prompt
+│           └── Sidebar.jsx                # Chat history & Knowledge Base
 └── server/
+    ├── Dockerfile
     ├── config/
-    │   └── db.js                      # MongoDB connection setup
+    │   ├── db.js                          # MongoDB connection setup
+    │   ├── models.js                      # Supported Gemini models catalog
+    │   └── personas.js                    # System prompt persona presets
     ├── controllers/
-    │   └── chatController.js          # Request validation, persistence, SSE stream
+    │   ├── chatController.js              # Chat, SSE stream, RAG, & agent loop
+    │   └── documentController.js          # Document upload, list, delete
+    ├── middleware/
+    │   ├── errorHandler.js                # 404 & centralized error handler
+    │   └── rateLimiter.js                 # IP rate limiter for AI & upload routes
     ├── models/
-    │   └── chat.js                    # Chat & embedded message Mongoose schemas
+    │   ├── chat.js                        # Chat & embedded message schemas
+    │   ├── document.js                    # Uploaded document metadata
+    │   └── documentChunk.js               # Embedded text chunks + vectors
     ├── routes/
-    │   └── chatRoutes.js              # /api routes
+    │   ├── chatRoutes.js
+    │   └── documentRoutes.js
     ├── services/
-    │   └── aiService.js               # Gemini SDK adapter (generateReply & streamReply)
-    └── server.js                      # Express app bootstrap & middleware
+    │   ├── aiService.js                   # Gemini SDK adapter (chat, stream, embed, tools)
+    │   ├── contextService.js              # Sliding-window & rolling summary
+    │   ├── ragService.js                  # Chunk ingestion & cosine retrieval
+    │   └── toolService.js                 # Agent tool declarations & executors
+    ├── tests/
+    │   ├── ragUtils.test.js
+    │   └── toolService.test.js
+    └── utils/ragUtils.js
 ```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Service health check |
-| `GET` | `/api/test` | Basic backend connectivity check |
-| `GET` | `/api/ai-test` | Smoke test for Gemini integration |
-| `GET` | `/api/chats` | List saved chats (`title`, timestamps) |
-| `GET` | `/api/chats/:id` | Fetch a single chat and its messages |
-| `DELETE` | `/api/chats/:id` | Delete a chat by ID |
-| `POST` | `/api/chat` | Send a message and receive a full JSON reply |
-| `POST` | `/api/chat/stream` | Stream an assistant reply over SSE (`token`, `done`, `error`) |
 
 ## Getting Started
 
-### 1. Backend Setup
+### Option 1: Run Locally
 
-Create `server/.env`:
+1. Create `server/.env`:
+   ```env
+   PORT=5000
+   MONGO_URI=your_mongodb_connection_string
+   GEMINI_API_KEY=your_gemini_api_key
+   ```
+2. Start the backend & run tests:
+   ```bash
+   cd server
+   npm install
+   npm test
+   node server.js
+   ```
+3. Start the frontend:
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
 
-```env
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Install dependencies and start the server:
-
-```bash
-cd server
-npm install
-node server.js
-```
-
-### 2. Frontend Setup
-
-Optionally create `client/.env` (defaults to `http://localhost:5000`):
-
-```env
-VITE_API_URL=http://localhost:5000
-```
-
-Install dependencies and start Vite:
+### Option 2: Docker Compose
 
 ```bash
-cd client
-npm install
-npm run dev
+docker compose up --build
 ```
-
-## Roadmap
-
-- System prompts & persona modes per conversation
-- Sliding-window context management & rolling summaries
-- Multi-model provider abstraction (Gemini + OpenAI-compatible models) & latency/token telemetry
-- Document upload, chunking, embeddings, and RAG citations
-- Tool calling & agent execution loop
-- JWT authentication, rate limiting, and tests
