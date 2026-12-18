@@ -16,7 +16,11 @@ export const uploadDocument = async (req, res) => {
       });
     }
 
-    const document = await ingestDocument({ name, content });
+    const document = await ingestDocument({
+      userId: req.user.id,
+      name,
+      content,
+    });
 
     res.status(201).json({ document });
   } catch (error) {
@@ -32,7 +36,9 @@ export const uploadDocument = async (req, res) => {
  */
 export const listDocuments = async (req, res) => {
   try {
-    const documents = await Document.find().sort({ createdAt: -1 });
+    const documents = await Document.find({ userId: req.user.id }).sort({
+      createdAt: -1,
+    });
     res.json({ documents });
   } catch (error) {
     console.error("List documents error:", error.message);
@@ -53,7 +59,10 @@ export const deleteDocument = async (req, res) => {
       return res.status(400).json({ error: "Invalid document ID" });
     }
 
-    const deleted = await Document.findByIdAndDelete(id);
+    const deleted = await Document.findOneAndDelete({
+      _id: id,
+      userId: req.user.id,
+    });
     if (!deleted) {
       return res.status(404).json({ error: "Document not found" });
     }

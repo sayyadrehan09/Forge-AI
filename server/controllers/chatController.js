@@ -80,6 +80,7 @@ const enrichWithRagContext = async (message, systemInstruction, useDocs = true) 
  * Validate incoming message payload and load or initialize the target Chat document.
  */
 const resolveChatSession = async ({
+  userId,
   message,
   chatId,
   persona,
@@ -98,7 +99,7 @@ const resolveChatSession = async ({
       return { status: 400, error: "Invalid chat ID" };
     }
 
-    const existing = await Chat.findById(chatId);
+    const existing = await Chat.findOne({ _id: chatId, userId });
     if (!existing) {
       return { status: 404, error: "Chat not found" };
     }
@@ -117,6 +118,7 @@ const resolveChatSession = async ({
   }
 
   const created = new Chat({
+    userId,
     title: buildChatTitle(message),
     persona: normalizedPersona,
     model: normalizedModel,
@@ -165,7 +167,7 @@ export const testAi = async (req, res) => {
  */
 export const getChats = async (req, res) => {
   try {
-    const chats = await Chat.find()
+    const chats = await Chat.find({ userId: req.user.id })
       .select("title persona createdAt updatedAt")
       .sort({ updatedAt: -1 });
 
@@ -192,7 +194,7 @@ export const getChatById = async (req, res) => {
       });
     }
 
-    const chat = await Chat.findById(id);
+    const chat = await Chat.findOne({ _id: id, userId: req.user.id });
 
     if (!chat) {
       return res.status(404).json({
@@ -223,7 +225,10 @@ export const deleteChat = async (req, res) => {
       });
     }
 
-    const deletedChat = await Chat.findByIdAndDelete(id);
+    const deletedChat = await Chat.findOneAndDelete({
+      _id: id,
+      userId: req.user.id,
+    });
 
     if (!deletedChat) {
       return res.status(404).json({
@@ -320,6 +325,7 @@ export const sendMessage = async (req, res) => {
       useTools = true,
     } = req.body;
     const resolved = await resolveChatSession({
+      userId: req.user.id,
       message,
       chatId,
       persona,
@@ -420,6 +426,7 @@ export const streamMessage = async (req, res) => {
 
   try {
     const resolved = await resolveChatSession({
+      userId: req.user.id,
       message,
       chatId,
       persona,

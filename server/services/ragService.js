@@ -6,7 +6,7 @@ import { generateEmbeddings } from "./aiService.js";
 /**
  * Chunk a document, embed each chunk, and persist both Document and DocumentChunks.
  */
-export const ingestDocument = async ({ name, content }) => {
+export const ingestDocument = async ({ userId, name, content }) => {
   const chunks = chunkText(content);
   if (chunks.length === 0) {
     throw new Error("Document has no readable text content");
@@ -14,6 +14,7 @@ export const ingestDocument = async ({ name, content }) => {
 
   const embeddings = await generateEmbeddings(chunks);
   const document = await Document.create({
+    userId,
     name: name.trim(),
     size: Buffer.byteLength(content, "utf8"),
     chunkCount: chunks.length,

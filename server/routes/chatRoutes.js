@@ -1,4 +1,5 @@
 import express from "express";
+import { requireAuth } from "../middleware/authMiddleware.js";
 import { createRateLimiter } from "../middleware/rateLimiter.js";
 import {
   deleteChat,
@@ -17,10 +18,10 @@ const aiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30 });
 router.get("/ai-test", testAi);
 router.get("/personas", getPersonas);
 router.get("/models", getModels);
-router.post("/chat", aiRateLimiter, sendMessage);
-router.post("/chat/stream", aiRateLimiter, streamMessage);
-router.get("/chats", getChats);
-router.get("/chats/:id", getChatById);
-router.delete("/chats/:id", deleteChat);
+router.post("/chat", requireAuth, aiRateLimiter, sendMessage);
+router.post("/chat/stream", requireAuth, aiRateLimiter, streamMessage);
+router.get("/chats", requireAuth, getChats);
+router.get("/chats/:id", requireAuth, getChatById);
+router.delete("/chats/:id", requireAuth, deleteChat);
 
 export default router;
