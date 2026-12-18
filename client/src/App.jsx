@@ -5,12 +5,16 @@ import {
   deleteDocumentById,
   fetchChatById,
   fetchChats,
+  fetchCurrentUser,
   fetchDocuments,
   fetchModels,
   fetchPersonas,
+  getStoredToken,
+  setStoredToken,
   streamChatMessage,
   uploadDocument,
 } from "./api/chatApi";
+import AuthForm from "./components/AuthForm";
 import MarkdownMessage from "./components/MarkdownMessage";
 import PersonaSelector from "./components/PersonaSelector";
 import Sidebar from "./components/Sidebar";
@@ -32,6 +36,8 @@ const FALLBACK_MODELS = [
 ];
 
 function App() {
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(() => Boolean(getStoredToken()));
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [chats, setChats] = useState([]);
@@ -59,6 +65,30 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const token = getStoredToken();
+    if (!token) {
+      return;
+    }
+
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((data) => {
+        if (!cancelled) setUser(data.user);
+      })
+      .catch(() => {
+        setStoredToken("");
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
     let cancelled = false;
 
     const loadInitialData = async () => {
@@ -104,7 +134,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -306,6 +336,22 @@ function App() {
     }
   };
 
+  const handleLogout = () => {
+    setStoredToken("");
+    setUser(null);
+    setChats([]);
+    setDocuments([]);
+    startNewChat();
+  };
+
+  if (authChecking) {
+    return <div className="auth-shell">Loading ForgeAI...</div>;
+  }
+
+  if (!user) {
+    return <AuthForm onAuthenticated={setUser} />;
+  }
+
   const activePersona = personas.find((item) => item.id === persona);
 
   return (
@@ -361,6 +407,14 @@ function App() {
               onChangeSystemPrompt={setSystemPrompt}
               onToggleUseTools={setUseTools}
             />
+            <button
+              type="button"
+              className="logout-btn"
+              onClick={handleLogout}
+              title={`Signed in as ${user.email}`}
+            >
+              Logout ({user.name})
+            </button>
           </div>
         </header>
 

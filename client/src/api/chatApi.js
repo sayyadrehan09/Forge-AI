@@ -1,12 +1,27 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const TOKEN_KEY = "forgeai_token";
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+export function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
 
 /**
  * Send an HTTP request to the ForgeAI backend and parse its JSON response.
  */
 async function requestJson(path, options = {}) {
+  const token = getStoredToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
     ...options,
@@ -19,6 +34,24 @@ async function requestJson(path, options = {}) {
   }
 
   return data;
+}
+
+export function registerUser({ name, email, password }) {
+  return requestJson("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name, email, password }),
+  });
+}
+
+export function loginUser({ email, password }) {
+  return requestJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function fetchCurrentUser() {
+  return requestJson("/api/auth/me");
 }
 
 export function fetchPersonas() {
@@ -97,10 +130,12 @@ export async function streamChatMessage({
   signal,
   onToken,
 }) {
+  const token = getStoredToken();
   const response = await fetch(`${API_BASE_URL}/api/chat/stream`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({
       message,
