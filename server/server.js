@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import connectDB from "./config/db.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import authRoutes from "./routes/authRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import documentRoutes from "./routes/documentRoutes.js";
 
@@ -26,7 +27,8 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Chat & AI routes
+// Auth, Chat & AI routes
+app.use("/api/auth", authRoutes);
 app.use("/api", chatRoutes);
 app.use("/api", documentRoutes);
 
