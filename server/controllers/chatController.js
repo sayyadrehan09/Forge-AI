@@ -137,6 +137,56 @@ export const getModels = (req, res) => {
 };
 
 /**
+ * Compare two models side-by-side on the same prompt and return replies + latency.
+ */
+export const compareModels = async (req, res) => {
+  try {
+    const { prompt, modelA, modelB, persona } = req.body;
+
+    if (!prompt || !prompt.trim()) {
+      return res.status(400).json({ error: "Prompt is required" });
+    }
+
+    const resolvedA = getModelById(modelA).id;
+    const resolvedB = getModelById(modelB).id;
+    const systemInstruction = getPersonaById(persona).systemPrompt;
+    const messages = [{ role: "user", content: prompt.trim() }];
+
+    const runOne = async (modelId) => {
+      const startedAt = Date.now();
+      const reply = await generateReply(messages, {
+        model: modelId,
+        systemInstruction,
+      });
+      return {
+        model: modelId,
+        reply,
+        latencyMs: Date.now() - startedAt,
+      };
+    };
+
+    const [resA, resB] = await Promise.allSettled([
+      runOne(resolvedA),
+      runOne(resolvedB),
+    ]);
+
+    res.json({
+      left:
+        resA.status === "fulfilled"
+          ? resA.value
+          : { model: resolvedA, error: resA.reason?.message || "Failed" },
+      right:
+        resB.status === "fulfilled"
+          ? resB.value
+          : { model: resolvedB, error: resB.reason?.message || "Failed" },
+    });
+  } catch (error) {
+    console.error("Arena compare error:", error.message);
+    res.status(500).json({ error: "Model comparison failed" });
+  }
+};
+
+/**
  * Return available AI persona presets for the UI selector.
  */
 export const getPersonas = (req, res) => {
