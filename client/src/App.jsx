@@ -15,6 +15,7 @@ import {
   uploadDocument,
 } from "./api/chatApi";
 import AuthForm from "./components/AuthForm";
+import ArenaView from "./components/ArenaView";
 import MarkdownMessage from "./components/MarkdownMessage";
 import PersonaSelector from "./components/PersonaSelector";
 import Sidebar from "./components/Sidebar";
@@ -48,6 +49,7 @@ function App() {
   const [documents, setDocuments] = useState([]);
   const [useDocs, setUseDocs] = useState(true);
   const [useTools, setUseTools] = useState(true);
+  const [arenaMode, setArenaMode] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
@@ -409,6 +411,15 @@ function App() {
             />
             <button
               type="button"
+              className={`prompt-toggle-btn ${arenaMode ? "active" : ""}`}
+              onClick={() => setArenaMode((prev) => !prev)}
+              disabled={loading}
+              title="Compare two models side-by-side"
+            >
+              {arenaMode ? "Chat Mode" : "Arena"}
+            </button>
+            <button
+              type="button"
               className="logout-btn"
               onClick={handleLogout}
               title={`Signed in as ${user.email}`}
@@ -420,7 +431,11 @@ function App() {
 
         {errorMsg && <div className="error-banner">{errorMsg}</div>}
 
-        <section className="chat-messages">
+        {arenaMode ? (
+          <ArenaView models={models} persona={persona} />
+        ) : (
+          <>
+            <section className="chat-messages">
           {messages.length === 0 ? (
             <div className="empty-state">
               <h2>What do you want to build or learn?</h2>
@@ -528,6 +543,8 @@ function App() {
             </button>
           )}
         </footer>
+          </>
+        )}
       </main>
     </div>
   );
