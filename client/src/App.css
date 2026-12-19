@@ -568,6 +568,113 @@
   border-color: var(--danger);
 }
 
+/* Arena Mode */
+.arena-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.arena-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.arena-selectors {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.arena-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.arena-prompt-row {
+  display: flex;
+  gap: 10px;
+}
+
+.arena-prompt-row input {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.arena-prompt-row input:focus {
+  border-color: var(--accent);
+}
+
+.arena-prompt-row button {
+  padding: 0 20px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.arena-prompt-row button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.arena-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.arena-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arena-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.arena-latency {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.arena-error {
+  color: #fca5a5;
+  margin: 0;
+}
+
+@media (max-width: 768px) {
+  .arena-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Markdown formatting for assistant replies */
 .markdown-body > *:first-child {
   margin-top: 0;
