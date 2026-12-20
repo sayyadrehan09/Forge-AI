@@ -10,6 +10,7 @@ import {
   fetchModels,
   fetchPersonas,
   getStoredToken,
+  renameChatById,
   setStoredToken,
   streamChatMessage,
   uploadDocument,
@@ -173,6 +174,23 @@ function App() {
     } catch (error) {
       console.error("Select chat error:", error);
       setErrorMsg("Failed to load that conversation.");
+    }
+  };
+
+  const handleRenameChat = async (targetId, nextTitle) => {
+    if (loading) return;
+
+    setErrorMsg("");
+    try {
+      const data = await renameChatById(targetId, nextTitle);
+      setChats((prev) =>
+        prev.map((c) =>
+          c._id === targetId ? { ...c, title: data.chat.title } : c
+        )
+      );
+    } catch (error) {
+      console.error("Rename chat error:", error);
+      setErrorMsg("Failed to rename chat.");
     }
   };
 
@@ -368,6 +386,7 @@ function App() {
         disabled={loading}
         onNewChat={startNewChat}
         onSelectChat={selectChat}
+        onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
         onToggleUseDocs={setUseDocs}
         onUploadDocument={handleUploadDocument}

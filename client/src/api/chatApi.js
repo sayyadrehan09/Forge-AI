@@ -100,6 +100,13 @@ export function deleteChatById(chatId) {
   });
 }
 
+export function renameChatById(chatId, title) {
+  return requestJson(`/api/chats/${chatId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
 export function sendChatMessage({
   message,
   chatId,

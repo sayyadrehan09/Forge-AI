@@ -10,6 +10,7 @@ function Sidebar({
   disabled,
   onNewChat,
   onSelectChat,
+  onRenameChat,
   onDeleteChat,
   onToggleUseDocs,
   onUploadDocument,
@@ -55,6 +56,24 @@ function Sidebar({
                   title={chat.title || "New Chat"}
                 >
                   {chat.title || "New Chat"}
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-delete-btn"
+                  onClick={() => {
+                    const nextTitle = window.prompt(
+                      "Rename chat:",
+                      chat.title || "New Chat"
+                    );
+                    if (nextTitle && nextTitle.trim()) {
+                      onRenameChat(chat._id, nextTitle.trim());
+                    }
+                  }}
+                  disabled={disabled}
+                  aria-label={`Rename ${chat.title || "chat"}`}
+                  title="Rename chat"
+                >
+                  ✎
                 </button>
                 <button
                   type="button"
