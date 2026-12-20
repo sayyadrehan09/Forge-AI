@@ -356,6 +356,28 @@ function App() {
     }
   };
 
+  const handleExportMarkdown = () => {
+    if (!messages.length) return;
+
+    const activeChat = chats.find((c) => c._id === chatId);
+    const title = activeChat?.title || "ForgeAI Conversation";
+    const body = messages
+      .map(
+        (m) =>
+          `### ${m.role === "user" ? "You" : "ForgeAI"}\n\n${m.content}\n`
+      )
+      .join("\n---\n\n");
+
+    const markdown = `# ${title}\n\n${body}`;
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleLogout = () => {
     setStoredToken("");
     setUser(null);
@@ -428,6 +450,17 @@ function App() {
               onChangeSystemPrompt={setSystemPrompt}
               onToggleUseTools={setUseTools}
             />
+            {!arenaMode && messages.length > 0 && (
+              <button
+                type="button"
+                className="prompt-toggle-btn"
+                onClick={handleExportMarkdown}
+                disabled={loading}
+                title="Download conversation as Markdown"
+              >
+                Export .md
+              </button>
+            )}
             <button
               type="button"
               className={`prompt-toggle-btn ${arenaMode ? "active" : ""}`}
