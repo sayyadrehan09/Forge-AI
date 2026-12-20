@@ -8,6 +8,7 @@ import {
   getChats,
   getModels,
   getPersonas,
+  renameChat,
   sendMessage,
   streamMessage,
   testAi,
@@ -24,6 +25,7 @@ router.post("/chat/stream", requireAuth, aiRateLimiter, streamMessage);
 router.post("/arena", requireAuth, aiRateLimiter, compareModels);
 router.get("/chats", requireAuth, getChats);
 router.get("/chats/:id", requireAuth, getChatById);
+router.patch("/chats/:id", requireAuth, renameChat);
 router.delete("/chats/:id", requireAuth, deleteChat);
 
 export default router;

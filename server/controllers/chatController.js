@@ -300,6 +300,39 @@ export const deleteChat = async (req, res) => {
 };
 
 /**
+ * Rename a chat's title.
+ */
+export const renameChat = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title } = req.body;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: "Invalid chat ID" });
+    }
+
+    if (!title || !title.trim()) {
+      return res.status(400).json({ error: "Title is required" });
+    }
+
+    const updated = await Chat.findOneAndUpdate(
+      { _id: id, userId: req.user.id },
+      { title: title.trim().slice(0, MAX_TITLE_LENGTH) },
+      { new: true }
+    ).select("title updatedAt");
+
+    if (!updated) {
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    res.json({ chat: updated });
+  } catch (error) {
+    console.error("Rename chat error:", error.message);
+    res.status(500).json({ error: "Failed to rename chat" });
+  }
+};
+
+/**
  * Handle an incoming chat message, persist conversation history, and return AI reply.
  */
 const MAX_TOOL_ROUNDS = 3;
