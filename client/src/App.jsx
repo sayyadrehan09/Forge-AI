@@ -181,7 +181,12 @@ function App() {
   const handleRenameChat = async (targetId, nextTitle) => {
     if (loading) return;
 
+    const prevChats = chats;
     setErrorMsg("");
+    setChats((prev) =>
+      prev.map((c) => (c._id === targetId ? { ...c, title: nextTitle } : c))
+    );
+
     try {
       const data = await renameChatById(targetId, nextTitle);
       setChats((prev) =>
@@ -191,6 +196,7 @@ function App() {
       );
     } catch (error) {
       console.error("Rename chat error:", error);
+      setChats(prevChats);
       setErrorMsg("Failed to rename chat.");
     }
   };
@@ -198,15 +204,29 @@ function App() {
   const handleDeleteChat = async (targetId) => {
     if (loading) return;
 
+    const prevChats = chats;
+    const prevState =
+      targetId === chatId ? { chatId, messages, persona, model, systemPrompt, contextInfo } : null;
+
     setErrorMsg("");
+    setChats((prev) => prev.filter((chat) => chat._id !== targetId));
+    if (targetId === chatId) {
+      startNewChat();
+    }
+
     try {
       await deleteChatById(targetId);
-      setChats((prev) => prev.filter((chat) => chat._id !== targetId));
-      if (targetId === chatId) {
-        startNewChat();
-      }
     } catch (error) {
       console.error("Delete chat error:", error);
+      setChats(prevChats);
+      if (prevState) {
+        setChatId(prevState.chatId);
+        setMessages(prevState.messages);
+        setPersona(prevState.persona);
+        setModel(prevState.model);
+        setSystemPrompt(prevState.systemPrompt);
+        setContextInfo(prevState.contextInfo);
+      }
       setErrorMsg("Failed to delete chat.");
     }
   };
