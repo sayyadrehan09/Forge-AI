@@ -262,21 +262,20 @@ function App() {
     abortControllerRef.current?.abort();
   };
 
-  const sendMessage = async () => {
-    if (!message.trim() || loading) return;
-
-    const userMessage = message.trim();
+  const runPromptStream = async (userMessage, { replaceLastAssistant = false } = {}) => {
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setErrorMsg("");
 
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", content: userMessage },
-      { role: "assistant", content: "" },
-    ]);
+    setMessages((prev) => {
+      const base = replaceLastAssistant ? prev.slice(0, -1) : prev;
+      return [
+        ...base,
+        ...(replaceLastAssistant ? [] : [{ role: "user", content: userMessage }]),
+        { role: "assistant", content: "" },
+      ];
+    });
 
-    setMessage("");
     setLoading(true);
 
     try {
@@ -375,6 +374,21 @@ function App() {
       abortControllerRef.current = null;
       setLoading(false);
     }
+  };
+
+  const sendMessage = async () => {
+    if (!message.trim() || loading) return;
+    const userMessage = message.trim();
+    setMessage("");
+    await runPromptStream(userMessage);
+  };
+
+  const regenerateLastReply = async () => {
+    if (loading || messages.length < 2) return;
+    const lastMsg = messages[messages.length - 1];
+    const prevUserMsg = messages[messages.length - 2];
+    if (lastMsg?.role !== "assistant" || prevUserMsg?.role !== "user") return;
+    await runPromptStream(prevUserMsg.content, { replaceLastAssistant: true });
   };
 
   const handleExportMarkdown = () => {
@@ -582,6 +596,15 @@ function App() {
                           {msg.model && <span>{msg.model}</span>}
                           {msg.latencyMs != null && (
                             <span>{(msg.latencyMs / 1000).toFixed(2)}s</span>
+                          )}
+                          {index === messages.length - 1 && !loading && (
+                            <button
+                              type="button"
+                              className="regenerate-btn"
+                              onClick={regenerateLastReply}
+                            >
+                              Regenerate
+                            </button>
                           )}
                         </div>
                       )}

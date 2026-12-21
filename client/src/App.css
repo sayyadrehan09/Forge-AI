@@ -362,11 +362,28 @@
 
 .message-meta {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-top: 8px;
   font-size: 0.72rem;
   color: var(--text-secondary);
   opacity: 0.85;
+}
+
+.regenerate-btn {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.regenerate-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--accent);
 }
 
 .message-sources {
