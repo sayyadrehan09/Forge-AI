@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "./App.css";
 import {
   deleteChatById,
@@ -16,10 +16,11 @@ import {
   uploadDocument,
 } from "./api/chatApi";
 import AuthForm from "./components/AuthForm";
-import ArenaView from "./components/ArenaView";
-import MarkdownMessage from "./components/MarkdownMessage";
 import PersonaSelector from "./components/PersonaSelector";
 import Sidebar from "./components/Sidebar";
+
+const ArenaView = lazy(() => import("./components/ArenaView"));
+const MarkdownMessage = lazy(() => import("./components/MarkdownMessage"));
 
 const FALLBACK_PERSONAS = [
   {
@@ -484,7 +485,9 @@ function App() {
         {errorMsg && <div className="error-banner">{errorMsg}</div>}
 
         {arenaMode ? (
-          <ArenaView models={models} persona={persona} />
+          <Suspense fallback={<div className="arena-container">Loading Arena...</div>}>
+            <ArenaView models={models} persona={persona} />
+          </Suspense>
         ) : (
           <>
             <section className="chat-messages">
@@ -519,7 +522,9 @@ function App() {
                       {isStreamingPlaceholder ? (
                         "Thinking..."
                       ) : msg.role === "assistant" ? (
-                        <MarkdownMessage content={msg.content} />
+                        <Suspense fallback={<span>{msg.content}</span>}>
+                          <MarkdownMessage content={msg.content} />
+                        </Suspense>
                       ) : (
                         msg.content
                       )}
