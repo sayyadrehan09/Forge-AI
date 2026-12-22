@@ -72,6 +72,22 @@
   padding: 0 6px 8px;
 }
 
+.sidebar-search {
+  width: 100%;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.sidebar-search:focus {
+  border-color: var(--accent);
+}
+
 .sidebar-list {
   flex: 1;
   overflow-y: auto;

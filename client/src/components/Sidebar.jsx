@@ -1,3 +1,4 @@
+import { useState } from "react";
 import KnowledgeBase from "./KnowledgeBase";
 
 function Sidebar({
@@ -16,6 +17,15 @@ function Sidebar({
   onUploadDocument,
   onDeleteDocument,
 }) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const filteredChats = searchQuery.trim()
+    ? chats.filter((c) =>
+        (c.title || "New Chat")
+          .toLowerCase()
+          .includes(searchQuery.trim().toLowerCase())
+      )
+    : chats;
+
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
@@ -35,13 +45,23 @@ function Sidebar({
 
       <div className="sidebar-section-label">Recent Chats</div>
 
+      <input
+        type="search"
+        className="sidebar-search"
+        placeholder="Filter chats..."
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+      />
+
       <div className="sidebar-list">
         {loadingChats ? (
           <p className="sidebar-empty">Loading chats...</p>
-        ) : chats.length === 0 ? (
-          <p className="sidebar-empty">No saved chats yet.</p>
+        ) : filteredChats.length === 0 ? (
+          <p className="sidebar-empty">
+            {searchQuery.trim() ? "No matching chats." : "No saved chats yet."}
+          </p>
         ) : (
-          chats.map((chat) => {
+          filteredChats.map((chat) => {
             const isActive = chat._id === activeChatId;
             return (
               <div
