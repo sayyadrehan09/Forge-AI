@@ -1,4 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
+import { getModelById } from "../config/models.js";
+import { generateOpenAiReply, streamOpenAiReply } from "./openaiService.js";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
@@ -53,6 +55,10 @@ export const generateReply = async (messages, options = {}) => {
   const { model = DEFAULT_MODEL, systemInstruction } =
     typeof options === "string" ? { model: options } : options;
 
+  if (getModelById(model).provider === "openai") {
+    return generateOpenAiReply(messages, { model, systemInstruction });
+  }
+
   const response = await getAiClient().models.generateContent({
     model,
     contents: toGeminiContents(messages),
@@ -72,6 +78,11 @@ export async function* streamReply(
   messages,
   { model = DEFAULT_MODEL, systemInstruction, signal } = {}
 ) {
+  if (getModelById(model).provider === "openai") {
+    yield* streamOpenAiReply(messages, { model, systemInstruction, signal });
+    return;
+  }
+
   const stream = await getAiClient().models.generateContentStream({
     model,
     contents: toGeminiContents(messages),
