@@ -65,6 +65,10 @@ Forge-AI/
    PORT=5000
    MONGO_URI=your_mongodb_connection_string
    GEMINI_API_KEY=your_gemini_api_key
+   JWT_SECRET=your_jwt_secret
+   # Optional: enable OpenAI-compatible models (OpenAI, Groq, Ollama)
+   OPENAI_API_KEY=your_openai_api_key
+   OPENAI_BASE_URL=https://api.openai.com/v1
    ```
 2. Start the backend & run tests:
    ```bash
