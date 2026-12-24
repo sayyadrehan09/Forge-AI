@@ -4,6 +4,12 @@ export const CONTEXT_WINDOW_SIZE = 10;
 const SUMMARY_BATCH_THRESHOLD = 4;
 
 /**
+ * Estimate token count (~4 characters per token).
+ */
+export const estimateTokens = (text) =>
+  text ? Math.max(1, Math.ceil(String(text).length / 4)) : 0;
+
+/**
  * Build the bounded message window and memory-augmented system instruction.
  */
 export const buildContextPayload = (chat, baseSystemInstruction) => {

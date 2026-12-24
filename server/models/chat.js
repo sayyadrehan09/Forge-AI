@@ -23,6 +23,11 @@ const messageSchema = new mongoose.Schema(
       default: null,
     },
 
+    tokens: {
+      type: Number,
+      default: null,
+    },
+
     sources: [
       {
         documentName: String,

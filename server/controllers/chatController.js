@@ -11,6 +11,7 @@ import {
 import { TOOL_DECLARATIONS, executeTool } from "../services/toolService.js";
 import {
   buildContextPayload,
+  estimateTokens,
   refreshContextSummaryIfNeeded,
 } from "../services/contextService.js";
 import {
@@ -455,12 +456,14 @@ export const sendMessage = async (req, res) => {
       });
     }
     const latencyMs = Date.now() - startedAt;
+    const tokens = estimateTokens(reply);
 
     chat.messages.push({
       role: "assistant",
       content: reply,
       model: activeModel,
       latencyMs,
+      tokens,
       sources,
       toolCalls,
     });
@@ -478,6 +481,7 @@ export const sendMessage = async (req, res) => {
       persona: chat.persona,
       model: activeModel,
       latencyMs,
+      tokens,
       sources,
       toolCalls,
       systemPrompt: chat.systemPrompt,
@@ -583,6 +587,7 @@ export const streamMessage = async (req, res) => {
     }
 
     const latencyMs = Date.now() - startedAt;
+    const tokens = estimateTokens(fullReply);
 
     if (fullReply.trim()) {
       chat.messages.push({
@@ -590,6 +595,7 @@ export const streamMessage = async (req, res) => {
         content: fullReply,
         model: activeModel,
         latencyMs,
+        tokens,
         sources,
         toolCalls,
       });
@@ -608,6 +614,7 @@ export const streamMessage = async (req, res) => {
         persona: chat.persona,
         model: activeModel,
         latencyMs,
+        tokens,
         sources,
         toolCalls,
         systemPrompt: chat.systemPrompt,
