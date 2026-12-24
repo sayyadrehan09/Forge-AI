@@ -317,6 +317,7 @@ function App() {
               ...updated[lastIdx],
               model: meta.model,
               latencyMs: meta.latencyMs,
+              tokens: meta.tokens,
               sources: meta.sources || [],
               toolCalls: meta.toolCalls || [],
             };
@@ -596,6 +597,9 @@ function App() {
                           {msg.model && <span>{msg.model}</span>}
                           {msg.latencyMs != null && (
                             <span>{(msg.latencyMs / 1000).toFixed(2)}s</span>
+                          )}
+                          {msg.tokens != null && (
+                            <span>~{msg.tokens} tokens</span>
                           )}
                           {index === messages.length - 1 && !loading && (
                             <button

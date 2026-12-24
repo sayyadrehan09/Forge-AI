@@ -200,6 +200,7 @@ export async function streamChatMessage({
             persona: payload.persona,
             model: payload.model,
             latencyMs: payload.latencyMs,
+            tokens: payload.tokens,
             sources: payload.sources || [],
             toolCalls: payload.toolCalls || [],
             systemPrompt: payload.systemPrompt,
