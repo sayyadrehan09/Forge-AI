@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { getModelById, listModels } from "../config/models.js";
 import { getPersonaById, listPersonas } from "../config/personas.js";
 import Chat from "../models/chat.js";
+import Document from "../models/document.js";
 import {
   generateReply,
   generateWithTools,
@@ -128,6 +129,44 @@ const resolveChatSession = async ({
   });
 
   return { chat: created };
+};
+
+/**
+ * Return usage statistics for the authenticated user.
+ */
+export const getStats = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [chats, documentCount] = await Promise.all([
+      Chat.find({ userId }).select("messages.tokens").lean(),
+      Document.countDocuments({ userId }),
+    ]);
+
+    let messageCount = 0;
+    let totalTokens = 0;
+
+    for (const chat of chats) {
+      const msgs = chat.messages || [];
+      messageCount += msgs.length;
+      for (const msg of msgs) {
+        if (typeof msg.tokens === "number") {
+          totalTokens += msg.tokens;
+        }
+      }
+    }
+
+    res.json({
+      stats: {
+        chats: chats.length,
+        messages: messageCount,
+        documents: documentCount,
+        tokens: totalTokens,
+      },
+    });
+  } catch (error) {
+    console.error("Stats error:", error.message);
+    res.status(500).json({ error: "Failed to load usage stats" });
+  }
 };
 
 /**

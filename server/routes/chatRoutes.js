@@ -8,6 +8,7 @@ import {
   getChats,
   getModels,
   getPersonas,
+  getStats,
   renameChat,
   sendMessage,
   streamMessage,
@@ -20,6 +21,7 @@ const aiRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30 });
 router.get("/ai-test", testAi);
 router.get("/personas", getPersonas);
 router.get("/models", getModels);
+router.get("/stats", requireAuth, getStats);
 router.post("/chat", requireAuth, aiRateLimiter, sendMessage);
 router.post("/chat/stream", requireAuth, aiRateLimiter, streamMessage);
 router.post("/arena", requireAuth, aiRateLimiter, compareModels);
