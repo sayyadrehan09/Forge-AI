@@ -503,6 +503,17 @@
   text-overflow: ellipsis;
 }
 
+.sidebar-stats {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
 /* Auth */
 .auth-shell {
   min-height: 100vh;

@@ -9,6 +9,7 @@ import {
   fetchDocuments,
   fetchModels,
   fetchPersonas,
+  fetchStats,
   getStoredToken,
   renameChatById,
   setStoredToken,
@@ -49,6 +50,7 @@ function App() {
   const [models, setModels] = useState(FALLBACK_MODELS);
   const [model, setModel] = useState("gemini-3.5-flash-lite");
   const [documents, setDocuments] = useState([]);
+  const [stats, setStats] = useState(null);
   const [useDocs, setUseDocs] = useState(true);
   const [useTools, setUseTools] = useState(true);
   const [arenaMode, setArenaMode] = useState(false);
@@ -96,12 +98,13 @@ function App() {
     let cancelled = false;
 
     const loadInitialData = async () => {
-      const [chatsResult, personasResult, modelsResult, docsResult] =
+      const [chatsResult, personasResult, modelsResult, docsResult, statsResult] =
         await Promise.allSettled([
           fetchChats(),
           fetchPersonas(),
           fetchModels(),
           fetchDocuments(),
+          fetchStats(),
         ]);
 
       if (cancelled) return;
@@ -129,6 +132,10 @@ function App() {
 
       if (docsResult.status === "fulfilled") {
         setDocuments(docsResult.value.documents || []);
+      }
+
+      if (statsResult.status === "fulfilled") {
+        setStats(statsResult.value.stats || null);
       }
 
       setLoadingChats(false);
@@ -441,6 +448,7 @@ function App() {
         documents={documents}
         useDocs={useDocs}
         uploadingDoc={uploadingDoc}
+        stats={stats}
         disabled={loading}
         onNewChat={startNewChat}
         onSelectChat={selectChat}

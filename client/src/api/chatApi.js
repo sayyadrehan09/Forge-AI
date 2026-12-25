@@ -62,6 +62,10 @@ export function fetchModels() {
   return requestJson("/api/models");
 }
 
+export function fetchStats() {
+  return requestJson("/api/stats");
+}
+
 export function compareModels({ prompt, modelA, modelB, persona }) {
   return requestJson("/api/arena", {
     method: "POST",

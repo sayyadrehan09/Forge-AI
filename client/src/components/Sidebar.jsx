@@ -8,6 +8,7 @@ function Sidebar({
   documents,
   useDocs,
   uploadingDoc,
+  stats,
   disabled,
   onNewChat,
   onSelectChat,
@@ -120,6 +121,16 @@ function Sidebar({
         onUploadDocument={onUploadDocument}
         onDeleteDocument={onDeleteDocument}
       />
+
+      {stats && (
+        <div className="sidebar-stats">
+          <span>{stats.chats} chats</span>
+          <span>•</span>
+          <span>{stats.messages} msgs</span>
+          <span>•</span>
+          <span>~{stats.tokens} tok</span>
+        </div>
+      )}
     </aside>
   );
 }
