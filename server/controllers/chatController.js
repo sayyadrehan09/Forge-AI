@@ -340,6 +340,22 @@ export const deleteChat = async (req, res) => {
 };
 
 /**
+ * Delete all chats belonging to the authenticated user.
+ */
+export const clearAllChats = async (req, res) => {
+  try {
+    const result = await Chat.deleteMany({ userId: req.user.id });
+    res.json({
+      message: "All chats cleared",
+      deletedCount: result.deletedCount || 0,
+    });
+  } catch (error) {
+    console.error("Clear chats error:", error.message);
+    res.status(500).json({ error: "Failed to clear chats" });
+  }
+};
+
+/**
  * Rename a chat's title.
  */
 export const renameChat = async (req, res) => {

@@ -2,6 +2,7 @@ import express from "express";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import { createRateLimiter } from "../middleware/rateLimiter.js";
 import {
+  clearAllChats,
   compareModels,
   deleteChat,
   getChatById,
@@ -26,6 +27,7 @@ router.post("/chat", requireAuth, aiRateLimiter, sendMessage);
 router.post("/chat/stream", requireAuth, aiRateLimiter, streamMessage);
 router.post("/arena", requireAuth, aiRateLimiter, compareModels);
 router.get("/chats", requireAuth, getChats);
+router.delete("/chats", requireAuth, clearAllChats);
 router.get("/chats/:id", requireAuth, getChatById);
 router.patch("/chats/:id", requireAuth, renameChat);
 router.delete("/chats/:id", requireAuth, deleteChat);
