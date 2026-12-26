@@ -88,6 +88,19 @@
   border-color: var(--accent);
 }
 
+.clear-chats-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0 4px 8px;
+}
+
+.clear-chats-btn:hover:not(:disabled) {
+  color: var(--danger);
+}
+
 .sidebar-list {
   flex: 1;
   overflow-y: auto;

@@ -14,6 +14,7 @@ function Sidebar({
   onSelectChat,
   onRenameChat,
   onDeleteChat,
+  onClearChats,
   onToggleUseDocs,
   onUploadDocument,
   onDeleteDocument,
@@ -44,7 +45,24 @@ function Sidebar({
         </button>
       </div>
 
-      <div className="sidebar-section-label">Recent Chats</div>
+      <div className="kb-header">
+        <span className="sidebar-section-label">Recent Chats</span>
+        {chats.length > 0 && (
+          <button
+            type="button"
+            className="clear-chats-btn"
+            onClick={() => {
+              if (window.confirm("Delete all saved chats?")) {
+                onClearChats();
+              }
+            }}
+            disabled={disabled}
+            title="Delete all chats"
+          >
+            Clear All
+          </button>
+        )}
+      </div>
 
       <input
         type="search"

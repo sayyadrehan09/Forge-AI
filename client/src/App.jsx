@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "./App.css";
 import {
+  clearAllChats,
   deleteChatById,
   deleteDocumentById,
   fetchChatById,
@@ -238,6 +239,31 @@ function App() {
     }
   };
 
+  const handleClearChats = async () => {
+    if (loading || chats.length === 0) return;
+
+    const prevChats = chats;
+    const prevState = { chatId, messages, persona, model, systemPrompt, contextInfo };
+
+    setErrorMsg("");
+    setChats([]);
+    startNewChat();
+
+    try {
+      await clearAllChats();
+    } catch (error) {
+      console.error("Clear chats error:", error);
+      setChats(prevChats);
+      setChatId(prevState.chatId);
+      setMessages(prevState.messages);
+      setPersona(prevState.persona);
+      setModel(prevState.model);
+      setSystemPrompt(prevState.systemPrompt);
+      setContextInfo(prevState.contextInfo);
+      setErrorMsg("Failed to clear chats.");
+    }
+  };
+
   const handleUploadDocument = async ({ name, content }) => {
     setErrorMsg("");
     setUploadingDoc(true);
@@ -454,6 +480,7 @@ function App() {
         onSelectChat={selectChat}
         onRenameChat={handleRenameChat}
         onDeleteChat={handleDeleteChat}
+        onClearChats={handleClearChats}
         onToggleUseDocs={setUseDocs}
         onUploadDocument={handleUploadDocument}
         onDeleteDocument={handleDeleteDocument}

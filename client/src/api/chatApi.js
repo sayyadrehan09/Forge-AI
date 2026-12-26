@@ -104,6 +104,12 @@ export function deleteChatById(chatId) {
   });
 }
 
+export function clearAllChats() {
+  return requestJson("/api/chats", {
+    method: "DELETE",
+  });
+}
+
 export function renameChatById(chatId, title) {
   return requestJson(`/api/chats/${chatId}`, {
     method: "PATCH",
