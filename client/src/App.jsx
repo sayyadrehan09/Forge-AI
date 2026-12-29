@@ -153,6 +153,27 @@ function App() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!loading) {
+          setChatId(null);
+          setMessages([]);
+          setMessage("");
+          setPersona("general");
+          setModel("gemini-3.5-flash-lite");
+          setSystemPrompt("");
+          setContextInfo(null);
+          setErrorMsg("");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [loading]);
+
   const startNewChat = () => {
     setChatId(null);
     setMessages([]);
