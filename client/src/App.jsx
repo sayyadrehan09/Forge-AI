@@ -56,6 +56,7 @@ function App() {
   const [useTools, setUseTools] = useState(true);
   const [arenaMode, setArenaMode] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState(null);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingChats, setLoadingChats] = useState(true);
@@ -447,6 +448,16 @@ function App() {
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyReply = async (content, index) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 1500);
+    } catch (error) {
+      console.error("Copy reply failed:", error);
+    }
+  };
+
   const handleLogout = () => {
     setStoredToken("");
     setUser(null);
@@ -625,9 +636,7 @@ function App() {
                           ))}
                         </div>
                       )}
-                    {msg.role === "assistant" &&
-                      !isStreamingPlaceholder &&
-                      (msg.model || msg.latencyMs != null) && (
+                    {msg.role === "assistant" && !isStreamingPlaceholder && (
                         <div className="message-meta">
                           {msg.model && <span>{msg.model}</span>}
                           {msg.latencyMs != null && (
@@ -636,6 +645,13 @@ function App() {
                           {msg.tokens != null && (
                             <span>~{msg.tokens} tokens</span>
                           )}
+                          <button
+                            type="button"
+                            className="regenerate-btn"
+                            onClick={() => handleCopyReply(msg.content, index)}
+                          >
+                            {copiedIndex === index ? "Copied!" : "Copy"}
+                          </button>
                           {index === messages.length - 1 && !loading && (
                             <button
                               type="button"
