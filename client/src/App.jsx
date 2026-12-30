@@ -593,132 +593,132 @@ function App() {
         ) : (
           <>
             <section className="chat-messages">
-          {messages.length === 0 ? (
-            <div className="empty-state">
-              <h2>What do you want to build or learn?</h2>
-              <p>
-                Choose a persona mode above, customize the system prompt, or pick
-                a previous chat from the sidebar.
-              </p>
-            </div>
-          ) : (
-            messages.map((msg, index) => {
-              const isStreamingPlaceholder =
-                loading &&
-                index === messages.length - 1 &&
-                msg.role === "assistant" &&
-                !msg.content;
+              {messages.length === 0 ? (
+                <div className="empty-state">
+                  <h2>What do you want to build or learn?</h2>
+                  <p>
+                    Choose a persona mode above, customize the system prompt, or pick
+                    a previous chat from the sidebar.
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg, index) => {
+                  const isStreamingPlaceholder =
+                    loading &&
+                    index === messages.length - 1 &&
+                    msg.role === "assistant" &&
+                    !msg.content;
 
-              return (
-                <div
-                  key={msg._id || index}
-                  className={`message-row ${msg.role === "user" ? "user" : "assistant"}`}
-                >
-                  <div
-                    className={`message-bubble ${isStreamingPlaceholder ? "thinking" : ""}`}
-                  >
-                    <div className="message-role">
-                      {msg.role === "user" ? "You" : "ForgeAI"}
-                    </div>
-                    <div className="message-content">
-                      {isStreamingPlaceholder ? (
-                        "Thinking..."
-                      ) : msg.role === "assistant" ? (
-                        <Suspense fallback={<span>{msg.content}</span>}>
-                          <MarkdownMessage content={msg.content} />
-                        </Suspense>
-                      ) : (
-                        msg.content
-                      )}
-                    </div>
-                    {msg.role === "assistant" &&
-                      !isStreamingPlaceholder &&
-                      msg.toolCalls?.length > 0 && (
-                        <div className="message-tools">
-                          {msg.toolCalls.map((tc, tIdx) => (
-                            <span
-                              key={tIdx}
-                              className="tool-pill"
-                              title={tc.result}
-                            >
-                              Used tool: {tc.name}
-                            </span>
-                          ))}
+                  return (
+                    <div
+                      key={msg._id || index}
+                      className={`message-row ${msg.role === "user" ? "user" : "assistant"}`}
+                    >
+                      <div
+                        className={`message-bubble ${isStreamingPlaceholder ? "thinking" : ""}`}
+                      >
+                        <div className="message-role">
+                          {msg.role === "user" ? "You" : "ForgeAI"}
                         </div>
-                      )}
-                    {msg.role === "assistant" &&
-                      !isStreamingPlaceholder &&
-                      msg.sources?.length > 0 && (
-                        <div className="message-sources">
-                          {msg.sources.map((src, sIdx) => (
-                            <span key={sIdx} className="source-pill">
-                              {src.documentName} #{src.chunkIndex + 1}
-                            </span>
-                          ))}
+                        <div className="message-content">
+                          {isStreamingPlaceholder ? (
+                            "Thinking..."
+                          ) : msg.role === "assistant" ? (
+                            <Suspense fallback={<span>{msg.content}</span>}>
+                              <MarkdownMessage content={msg.content} />
+                            </Suspense>
+                          ) : (
+                            msg.content
+                          )}
                         </div>
-                      )}
-                    {msg.role === "assistant" && !isStreamingPlaceholder && (
-                        <div className="message-meta">
-                          {msg.model && <span>{msg.model}</span>}
-                          {msg.latencyMs != null && (
-                            <span>{(msg.latencyMs / 1000).toFixed(2)}s</span>
+                        {msg.role === "assistant" &&
+                          !isStreamingPlaceholder &&
+                          msg.toolCalls?.length > 0 && (
+                            <div className="message-tools">
+                              {msg.toolCalls.map((tc, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className="tool-pill"
+                                  title={tc.result}
+                                >
+                                  Used tool: {tc.name}
+                                </span>
+                              ))}
+                            </div>
                           )}
-                          {msg.tokens != null && (
-                            <span>~{msg.tokens} tokens</span>
+                        {msg.role === "assistant" &&
+                          !isStreamingPlaceholder &&
+                          msg.sources?.length > 0 && (
+                            <div className="message-sources">
+                              {msg.sources.map((src, sIdx) => (
+                                <span key={sIdx} className="source-pill">
+                                  {src.documentName} #{src.chunkIndex + 1}
+                                </span>
+                              ))}
+                            </div>
                           )}
-                          <button
-                            type="button"
-                            className="regenerate-btn"
-                            onClick={() => handleCopyReply(msg.content, index)}
-                          >
-                            {copiedIndex === index ? "Copied!" : "Copy"}
-                          </button>
-                          {index === messages.length - 1 && !loading && (
+                        {msg.role === "assistant" && !isStreamingPlaceholder && (
+                          <div className="message-meta">
+                            {msg.model && <span>{msg.model}</span>}
+                            {msg.latencyMs != null && (
+                              <span>{(msg.latencyMs / 1000).toFixed(2)}s</span>
+                            )}
+                            {msg.tokens != null && (
+                              <span>~{msg.tokens} tokens</span>
+                            )}
                             <button
                               type="button"
                               className="regenerate-btn"
-                              onClick={regenerateLastReply}
+                              onClick={() => handleCopyReply(msg.content, index)}
                             >
-                              Regenerate
+                              {copiedIndex === index ? "Copied!" : "Copy"}
                             </button>
-                          )}
-                        </div>
-                      )}
-                  </div>
-                </div>
-              );
-            })
-          )}
+                            {index === messages.length - 1 && !loading && (
+                              <button
+                                type="button"
+                                className="regenerate-btn"
+                                onClick={regenerateLastReply}
+                              >
+                                Regenerate
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
 
-          <div ref={messagesEndRef} />
-        </section>
+              <div ref={messagesEndRef} />
+            </section>
 
-        <footer className="chat-input-bar">
-          <input
-            type="text"
-            placeholder="Ask ForgeAI something..."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                sendMessage();
-              }
-            }}
-          />
-          {loading ? (
-            <button type="button" className="stop-btn" onClick={stopGenerating}>
-              Stop
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={sendMessage}
-              disabled={!message.trim()}
-            >
-              Send
-            </button>
-          )}
-        </footer>
+            <footer className="chat-input-bar">
+              <input
+                type="text"
+                placeholder="Ask ForgeAI something..."
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    sendMessage();
+                  }
+                }}
+              />
+              {loading ? (
+                <button type="button" className="stop-btn" onClick={stopGenerating}>
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={sendMessage}
+                  disabled={!message.trim()}
+                >
+                  Send
+                </button>
+              )}
+            </footer>
           </>
         )}
       </main>
