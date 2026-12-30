@@ -410,19 +410,20 @@ function App() {
       } else {
         console.error("Chat error:", error);
 
+        const errText = `Something went wrong: ${error.message || "Unknown error"}`;
         setMessages((prev) => {
           const updated = [...prev];
           const lastIdx = updated.length - 1;
           if (updated[lastIdx]?.role === "assistant" && !updated[lastIdx].content) {
             updated[lastIdx] = {
               ...updated[lastIdx],
-              content: "Something went wrong ❌",
+              content: errText,
             };
             return updated;
           }
           return [
             ...updated,
-            { role: "assistant", content: "Something went wrong ❌" },
+            { role: "assistant", content: errText },
           ];
         });
       }

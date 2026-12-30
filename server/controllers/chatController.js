@@ -692,7 +692,10 @@ export const streamMessage = async (req, res) => {
       }
     } else {
       console.error("Stream chat error:", error.message);
-      sendSseEvent(res, { type: "error", error: "AI stream failed" });
+      sendSseEvent(res, {
+        type: "error",
+        error: error.message || "AI stream failed",
+      });
     }
   } finally {
     if (!res.writableEnded) {
