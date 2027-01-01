@@ -64,13 +64,26 @@ function Sidebar({
         )}
       </div>
 
-      <input
-        type="search"
-        className="sidebar-search"
-        placeholder="Filter chats..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-      />
+      <div className="sidebar-search-wrap">
+        <input
+          type="search"
+          className="sidebar-search"
+          placeholder="Filter chats..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="sidebar-search-clear"
+            onClick={() => setSearchQuery("")}
+            aria-label="Clear chat filter"
+            title="Clear filter"
+          >
+            ×
+          </button>
+        )}
+      </div>
 
       <div className="sidebar-list">
         {loadingChats ? (
