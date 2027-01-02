@@ -40,6 +40,13 @@ const FALLBACK_MODELS = [
   },
 ];
 
+const STARTER_PROMPTS = [
+  "Explain sliding-window context in LLMs",
+  "Walk through Binary Search with complexity",
+  "Compare REST vs Server-Sent Events",
+  "What is (48 * 17) + 29?",
+];
+
 function App() {
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(() => Boolean(getStoredToken()));
@@ -599,8 +606,21 @@ function App() {
                   <h2>What do you want to build or learn?</h2>
                   <p>
                     Choose a persona mode above, customize the system prompt, or pick
-                    a previous chat from the sidebar.
+                    a starter prompt below.
                   </p>
+                  <div className="starter-chips">
+                    {STARTER_PROMPTS.map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        className="starter-chip"
+                        onClick={() => runPromptStream(starter)}
+                        disabled={loading}
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 messages.map((msg, index) => {
